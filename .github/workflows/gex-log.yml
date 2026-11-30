@@ -7,6 +7,9 @@ on:
   workflow_dispatch: {}        # Actions 탭에서 "Run workflow"로 바로 시험 실행
 permissions:
   contents: write              # 기록 파일을 저장소에 커밋하기 위해 필요
+concurrency:
+  group: repo-write            # 판단 기록과 동시에 저장하다 충돌하지 않도록 순서대로 실행
+  cancel-in-progress: false
 jobs:
   log:
     runs-on: ubuntu-latest
@@ -22,4 +25,7 @@ jobs:
           git config user.name "gex-bot"
           git config user.email "gex-bot@users.noreply.github.com"
           git add data/gex_log.json
-          git diff --cached --quiet || (git commit -m "GEX log $(date -u +%F)" && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "GEX log $(date -u +%F)"
+          git pull --rebase
+          git push
