@@ -45,6 +45,19 @@ export function compute(sym, j, date, now = Date.now()){
   return { date, sym, S0: r2(S0), net30: Math.round(net), netAll: Math.round(netAll), zero30: r2(zero), callWall, putWall, n30: rows.length, ts: j.timestamp || null };
 }
 
+// CBOE 옵션체인: 직접(브라우저 헤더) → 막히면 앱의 Cloudflare 프록시(v2.1) 경유
+const PROXY = 'https://stock-proxy.schoigatech.workers.dev/?url=';
+const HDR = { 'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://www.cboe.com/', 'Origin': 'https://www.cboe.com', 'Accept-Language': 'en-US,en;q=0.9' };
+let viaProxy = false;
+async function getChain(sym){
+  const url = `https://cdn.cboe.com/api/global/delayed_quotes/options/${sym}.json`, tries = viaProxy ? [PROXY + encodeURIComponent(url)] : [url, PROXY + encodeURIComponent(url)];
+  let lastErr = '';
+  for (const u of tries){ try { const r = await fetch(u, { headers: HDR }); if (!r.ok){ lastErr = 'HTTP ' + r.status; continue; }
+      const j = await r.json(); if (!j || !j.data) { lastErr = '응답 형식이 다름'; continue; }
+      if (u.startsWith(PROXY) && !viaProxy){ viaProxy = true; console.log('CBOE 직접 접속이 막혀 프록시로 전환합니다'); }
+      return j; } catch (e) { lastErr = e.message; } }
+  throw new Error(lastErr);
+}
 async function main(){
   const { date, wd, min } = nyDate(), intraday = min < 16 * 60 + 20;   // 16:20 전(장중)에 돌리면 임시 기록 → 장 마감 뒤 자동 실행이 덮어씀
   if (wd === 'Sat' || wd === 'Sun' || HOL.has(date)){ console.log(`${date}: 휴장일이라 기록하지 않음`); return; }
@@ -53,12 +66,12 @@ async function main(){
   for (const sym of SYMS){
     const k = log.findIndex(r => r.date === date && r.sym === sym);
     if (k >= 0 && !log[k].intraday){ console.log(`${date} ${sym}: 이미 기록됨`); continue; }
-    try { const res = await fetch(`https://cdn.cboe.com/api/global/delayed_quotes/options/${sym}.json`, { headers: { 'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://www.cboe.com/', 'Origin': 'https://www.cboe.com', 'Accept-Language': 'en-US,en;q=0.9' } });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const rec = compute(sym, await res.json(), date); if (intraday) rec.intraday = true;
+    try { const rec = compute(sym, await getChain(sym), date); if (intraday) rec.intraday = true;
       if (k >= 0) log[k] = rec; else log.push(rec); console.log((intraday ? '[장중 임시] ' : '') + JSON.stringify(rec)); }
     catch (e) { console.error(`${date} ${sym}: 실패 — ${e.message}`); }
   }
+  const got = log.filter(r => r.date === date).length;
+  if (!got){ console.error(`❌ 실패: ${date} 감마를 하나도 기록하지 못했습니다 (CBOE·프록시 모두 실패)`); process.exitCode = 1; }
   log.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.sym < b.sym ? -1 : 1);
   fs.writeFileSync(FILE, JSON.stringify(log, null, 0).replace(/},{/g, '},\n{'));
 }
