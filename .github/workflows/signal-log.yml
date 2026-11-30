@@ -1,0 +1,36 @@
+# 저장소의 .github/workflows/signal-log.yml 위치에 두세요.
+# 매주 월~금 UTC 21:50 (뉴욕 겨울 16:50 / 여름 17:50) 자동 실행: 레이더 70종목·고위험 100종목 판단 기록 + 20일 지난 기록 채점
+name: Signal daily log
+on:
+  schedule:
+    - cron: '50 21 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '장 마감 전에도 시험으로 기록 (장 마감 뒤 자동 실행이 덮어씀)'
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: repo-write            # 감마 기록과 동시에 저장하다 충돌하지 않도록 순서대로 실행
+  cancel-in-progress: false
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 판단 기록·채점
+        run: node signal_logger.mjs ${{ inputs.force && '--force' || '' }}
+      - name: 기록 파일 커밋
+        run: |
+          git config user.name "signal-bot"
+          git config user.email "signal-bot@users.noreply.github.com"
+          git add data/signals
+          git diff --cached --quiet && exit 0
+          git commit -m "Signal log $(date -u +%F)"
+          git pull --rebase
+          git push
