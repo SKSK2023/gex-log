@@ -13,6 +13,7 @@ const HOL = new Set(['2025-01-01', '2025-01-09', '2025-01-20', '2025-02-17', '20
 
 // 앱 규칙을 각자 독립된 공간에서 불러옴 (두 앱의 함수 이름이 겹치므로)
 function load(file, exportsExpr){
+  if (!fs.existsSync(file)) throw new Error(`${file} 파일이 없습니다 — 저장소에 rules 폴더와 그 안의 두 파일을 올렸는지 확인하세요`);
   const ctx = vm.createContext({ console, Math, Date, JSON, Number, String, Array, Object, Map, Set, Intl, isFinite, parseFloat, parseInt });
   vm.runInContext(fs.readFileSync(file, 'utf8') + `\nthis.__API = (${exportsExpr});`, ctx); return ctx.__API; }
 const R = load('rules/radar_engine.js', '{ deskEngine, radar2, corrSuite, stressFrom, etfFor, RULE_VER, TOP_US, UNIVERSE }');
@@ -24,11 +25,16 @@ export function nyNow(d = new Date()){
   return { date: `${p.year}-${p.month}-${p.day}`, wd: p.weekday, min: (+p.hour % 24) * 60 + +p.minute };
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// Yahoo 일봉 2년 (query1 실패 시 query2)
+// Yahoo가 GitHub 서버의 직접 접속을 막는 경우가 있어, 막히면 앱이 쓰는 Cloudflare 프록시를 거쳐 받음
+const PROXY = 'https://stock-proxy.schoigatech.workers.dev/?url=';
+let viaProxy = false;
+// Yahoo 일봉 2년 (직접: query1 → query2, 막히면 프록시)
 async function daily(sym, fetchFn = fetch){
   let lastErr = '';
-  for (const host of ['query1', 'query2']){
-    try { const r = await fetchFn(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } });
+  const urls = h => `https://${h}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=2y&interval=1d`;
+  const tries = viaProxy ? [PROXY + encodeURIComponent(urls('query1'))] : [urls('query1'), urls('query2'), PROXY + encodeURIComponent(urls('query1'))];
+  for (const url of tries){
+    try { const r = await fetchFn(url, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } });
       if (!r.ok){ lastErr = 'HTTP ' + r.status; continue; }
       const j = await r.json(), res = j && j.chart && j.chart.result && j.chart.result[0]; if (!res || !res.timestamp) throw new Error('데이터 없음');
       const q = res.indicators.quote[0], adj = res.indicators.adjclose && res.indicators.adjclose[0] && res.indicators.adjclose[0].adjclose;
@@ -38,6 +44,7 @@ async function daily(sym, fetchFn = fetch){
         if (d.t.length && d.t[d.t.length - 1] === day){ d.c[d.c.length - 1] = c; return; }
         d.t.push(day); d.date.push(ds); d.o.push(o); d.h.push(h); d.l.push(l); d.c.push(c); d.v.push(Number.isFinite(q.volume[i]) ? q.volume[i] : 0);
         d.ac.push(adj && Number.isFinite(adj[i]) && adj[i] > 0 ? adj[i] : c); });
+      if (url.startsWith(PROXY) && !viaProxy){ viaProxy = true; console.log('Yahoo 직접 접속이 막혀 프록시로 전환합니다'); }
       return d; }
     catch (e) { lastErr = e.message; }
   }
@@ -108,8 +115,11 @@ export async function main(opt = {}){
   fs.mkdirSync(DIR, { recursive: true });
   const radarSyms = R.TOP_US, etfs = R.UNIVERSE.map(u => u[0]), riskSyms = K.UNI;
   const need = [...new Set(['SPY', ...etfs, ...radarSyms.map(R.etfFor), ...radarSyms, ...riskSyms])], data = {}, fail = [];
+  try { data.SPY = await daily('SPY', fetchFn); } catch (e) { throw new Error(`SPY 데이터를 받지 못했습니다 (직접·프록시 모두 실패: ${e.message})`); }
+  console.log(`접속 방식: ${viaProxy ? 'Cloudflare 프록시' : 'Yahoo 직접'}`);
+  need.splice(need.indexOf('SPY'), 1);
   for (let k = 0; k < need.length; k += 4){ await Promise.all(need.slice(k, k + 4).map(async s => { try { data[s] = await daily(s, fetchFn); } catch (e) { fail.push(s); } })); if (!opt.fetch) await sleep(250); }
-  console.log(`가격 ${Object.keys(data).length}/${need.length}종목${fail.length ? ' · 실패: ' + fail.join(',') : ''}`);
+  console.log(`가격 ${Object.keys(data).length}/${need.length + 1}종목${fail.length ? ' · 실패: ' + fail.join(',') : ''}`);
   if (!data.SPY) throw new Error('SPY 데이터를 받지 못했습니다 (Yahoo 접속 차단 가능성)');
   if (data.SPY.date[data.SPY.date.length - 1] !== today){ console.log(`SPY 마지막 날짜 ${data.SPY.date.at(-1)} ≠ 오늘 ${today} — 오늘 데이터가 아직 없어 기록하지 않음`); return; }
   const DU = {}; for (const x of etfs) if (data[x] && data[x].c.length >= 150) DU[x] = { t: data[x].t, c: data[x].c };
@@ -129,4 +139,4 @@ export async function main(opt = {}){
   fs.writeFileSync(`${DIR}/summary.json`, JSON.stringify(summarize(all)));
   console.log('성적표 갱신 완료');
 }
-if (process.argv[1] && process.argv[1].endsWith('signal_logger.mjs')) main({ force: process.argv.includes('--force') }).catch(e => { console.error(e.message); process.exit(1); });
+if (process.argv[1] && process.argv[1].endsWith('signal_logger.mjs')) main({ force: process.argv.includes('--force') }).catch(e => { console.error('❌ 실패: ' + e.message); process.exit(1); });
