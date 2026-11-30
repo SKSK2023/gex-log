@@ -24,7 +24,8 @@ export function compute(sym, j, date, now = Date.now()){
   const d = j && j.data; if (!d || !Array.isArray(d.options)) throw new Error('옵션체인 형식이 다름');
   const S0 = +(d.current_price || d.close || d.prev_day_close); if (!(S0 > 0)) throw new Error('기초자산 가격 없음');
   const rows = []; let netAll = 0; const unit = S0 * S0 * 0.01 * 100;
-  for (const o of d.options){ const m = /^([A-Z_]+?)(\d{6})([CP])(\d{8})$/.exec(o.option || ''); if (!m) continue;
+  const b = sym.replace(/^_/, ''), std = root => root === b || root === b + 'W' || root === b + 'P', hasStd = d.options.some(o => { const m = /^([A-Z0-9_]+?)\d{6}[CP]\d{8}$/.exec(o.option || ''); return m && std(m[1]); });
+  for (const o of d.options){ const m = /^([A-Z0-9_]+?)(\d{6})([CP])(\d{8})$/.exec(o.option || ''); if (!m || (hasStd && !std(m[1]))) continue;   // 표준 계약만
     const ex = Date.UTC(2000 + +m[2].slice(0, 2), +m[2].slice(2, 4) - 1, +m[2].slice(4, 6), 21), days = (ex - now) / 864e5; if (days < -0.1) continue;
     const K = +m[4] / 1000, oi = +o.open_interest || 0, iv = +o.iv || 0; if (!(oi > 0)) continue;
     const T = Math.max(days, 1 / 24) / 365, g = Number.isFinite(+o.gamma) && +o.gamma > 0 ? +o.gamma : bsGamma(S0, K, T, iv), call = m[3] === 'C';
@@ -52,7 +53,7 @@ async function main(){
   for (const sym of SYMS){
     const k = log.findIndex(r => r.date === date && r.sym === sym);
     if (k >= 0 && !log[k].intraday){ console.log(`${date} ${sym}: 이미 기록됨`); continue; }
-    try { const res = await fetch(`https://cdn.cboe.com/api/global/delayed_quotes/options/${sym}.json`, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } });
+    try { const res = await fetch(`https://cdn.cboe.com/api/global/delayed_quotes/options/${sym}.json`, { headers: { 'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://www.cboe.com/', 'Origin': 'https://www.cboe.com', 'Accept-Language': 'en-US,en;q=0.9' } });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const rec = compute(sym, await res.json(), date); if (intraday) rec.intraday = true;
       if (k >= 0) log[k] = rec; else log.push(rec); console.log((intraday ? '[장중 임시] ' : '') + JSON.stringify(rec)); }
