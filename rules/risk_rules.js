@@ -1,4 +1,5 @@
 // ⚠️ 자동 생성 파일: 앱(고위험 탭)의 판정 규칙을 그대로 복사한 것입니다. 규칙을 바꾸면 이 파일도 함께 바꾸고 RISK_VER를 올리세요.
+// 2026-12-01: 2R 목표 확률(pT2) 계산을 '가격 기대값 일정' 가정으로 통일 (판정 규칙 자체는 그대로라 버전 유지)
 'use strict';
 /* ================= 공통 ================= */
 const $ = id => document.getElementById(id), isF = Number.isFinite;
@@ -29,8 +30,9 @@ function pTouchUp(S, B, s, T){ if (B <= S) return 1; const b = Math.log(B / S), 
 function pTouchDn(S, L, s, T){ if (L >= S) return 1; const b = Math.log(S / L), nu = -s * s / 2, q = s * Math.sqrt(T); return Phi((-b - nu * T) / q) + (S / L) * Phi((-b + nu * T) / q); }
 function bs(type, S, K, T, s, r = 0.04){ const q = s * Math.sqrt(T), d1 = (Math.log(S / K) + (r + s * s / 2) * T) / q, d2 = d1 - q;
   return type === 'call' ? S * Phi(d1) - K * Math.exp(-r * T) * Phi(d2) : K * Math.exp(-r * T) * Phi(-d2) - S * Phi(-d1); }
-// 평균 추세가 없을 때 목표가에 손절가보다 먼저 닿을 확률 (로그 가격 기준 도박사의 파산)
-const pFirst = (S, U, L) => Math.log(S / L) / Math.log(U / L);
+// 평균 추세가 없을 때(가격의 기대값이 변하지 않는다는 가정 — pTouchUp·pEndAbove와 같은 가정) 목표가에 손절가보다 먼저 닿을 확률.
+// 기간 제한 없이 결국 둘 중 하나에 닿는다는 이론값: S = p·U + (1−p)·L → p = (S−L)/(U−L). 2R 목표면 정확히 1/3.
+const pFirst = (S, U, L) => (S - L) / (U - L);
 function binomP(k, n){ let p = 0, c = 1; for (let i = 0; i <= n; i++){ if (i >= k) p += c; c = c * (n - i) / (i + 1); } return p / Math.pow(2, n); }
 
 /* ================= 지표 ================= */

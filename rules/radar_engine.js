@@ -251,6 +251,13 @@ function yearlyRet(path, t, from){ const out = {}; let prevEq = path[0], prevY =
 const RULE_VER = '2.1 (2026-11-29)';
 const RULES_TESTED = ['구 레이더(GemAI 앙상블)', '레이더 규칙', '레이더 2.0', '200일선', '12개월 모멘텀', 'CHOP 돌파', 'CHOP 복귀', 'CHOP 복귀+200일선', '시장 위험 필터',
   '더블 히트', '장기 매물대 돌파', 'BII 다이버전스', '거래량 급증'];
+// 고정 혼합: 매일 자산 w, 현금 1−w로 맞춤 (레이더와 같은 평균 투자 비중의 기준선 — 낮은 낙폭이 "예측력" 덕인지 "현금 비중" 덕인지 구분)
+function simMix(C, w, from, to, opt = {}){ const rf = opt.rf; let eq = 1, peak = 1, mdd = 0; const path = [1];
+  for (let i = from + 1; i <= to; i++){ eq *= 1 + w * (C[i] / C[i - 1] - 1) + (1 - w) * (rf && isF(rf[i]) ? rf[i] : 0); peak = Math.max(peak, eq); mdd = Math.min(mdd, eq / peak - 1); path.push(eq); }
+  const yrs = (to - from) / 252; return { total: (eq - 1) * 100, cagr: (Math.pow(eq, 1 / Math.max(yrs, 1e-9)) - 1) * 100, mdd: mdd * 100, exposure: w * 100, trades: 0, path }; }
+// 요소 제거 비교: 레이더 2.0의 재료를 하나씩만 쓴 보유 규칙 (점수 합산이 단순 규칙보다 나은지 확인용 · 고르는 용도 아님)
+function radar2Parts(s){ const N = s.score.length;
+  return { st: s.up.map((u, i) => isF(s.score[i]) && u ? 1 : 0), lt: s.lt.map((v, i) => isF(s.score[i]) && v > 0 ? 1 : 0), both: s.up.map((u, i) => isF(s.score[i]) && u && s.lt[i] > 0 ? 1 : 0) }; }
 function simplePos(C){ const sma = movMean(C, 200);
   return { ma: C.map((c, i) => isF(sma[i]) && c > sma[i] ? 1 : 0), mom: C.map((c, i) => i >= 252 && c > C[i - 252] ? 1 : 0), bh: C.map(() => 1) }; }
 
@@ -369,11 +376,12 @@ function deskEngine(o){
     txt: has2 ? `최근 1개월 ${f1(r2.r21 * 100)}% (${f1(r2.z21)}σ) · 많이 빠지면 가점, 급등하면 감점` : '-' });
   comps.push({ name: '구 레이더', s: isF(dr.close) ? clamp(dr.finalScore / 30, -2, 2) : NaN, w: 0,
     txt: isF(dr.close) ? `${f1(dr.finalScore, 0)}점 · 일괄 검증에서 효과 없음 → 비중 0 (참고만)` : '계산 생략' });
-  let cs = 0, shock = false, danger = false; const cflags = [], c = o.corr || {};
+  let cs = 0, shock = false, danger = false, alertVol = false; const cflags = [], c = o.corr || {};
   const fOn = o.filterOn !== false;   // 일괄 검증에서 효과가 없다고 나오면 꺼짐
   if (c.stress){ const z = last(c.stress.z);
-    if (isF(z) && z >= 1.5 && c.spy20 < 0){ if (fOn){ cs -= 2; danger = true; cflags.push('시장 동반 하락 위험'); } else cflags.push('시장 동반 하락 신호(검증에서 효과 없음 → 미반영)'); }
-    else if (isF(z) && z >= 1.5){ if (fOn){ cs -= 1; cflags.push('종목 간 상관 급등'); } else cflags.push('상관 급등 신호(미반영)'); } }
+    if (isF(z) && z >= 1.5) alertVol = true;   // 경보 뒤 변동성이 커지는 경향(일괄 검증 D)은 확인됨 → 방향 판단이 아니라 수량 조절에 씀
+    if (isF(z) && z >= 1.5 && c.spy20 < 0){ if (fOn){ cs -= 2; danger = true; cflags.push('시장 동반 하락 위험'); } else cflags.push('시장 동반 하락 신호(방향 예측 효과 없음 → 판단 미반영, 수량만 축소)'); }
+    else if (isF(z) && z >= 1.5){ if (fOn){ cs -= 1; cflags.push('종목 간 상관 급등'); } else cflags.push('상관 급등 신호(판단 미반영, 수량만 축소)'); } }
   if (c.beta){ const z5 = last(c.beta.z5), z1 = last(c.beta.z);
     if (Math.abs(nz(z5)) >= 2.5 || Math.abs(nz(z1)) >= 2.5){ shock = true; cflags.push(`고유 움직임 ${f1(nz(z5))}σ(5일)`); if (nz(z5) < 0) cs -= 1; } }
   if (c.brk){ const zd = last(c.brk.zd); if (isF(zd) && zd <= -2 && nz(c.rel20) < 0){ cs -= 1; cflags.push(`${c.etf} 대비 이탈·약세`); } }
@@ -387,7 +395,8 @@ function deskEngine(o){
   if (lv === 0 && !(isF(stUp) && (!isF(s200) || px > s200))){ lv = 1; caps.push('중기·장기 추세가 모두 상승일 때만 "매수 검토 가능"으로 올립니다'); }
   if (danger && lv < 2){ lv = 2; caps.push('시장 동반 하락 위험(업종·자산 ETF 기준)으로 관망 이하로 제한'); }
   if (shock && lv === 0){ lv = 1; caps.push('큰 고유 움직임이 있어 뉴스·실적을 먼저 확인하세요'); }
-  const volScale = r2.volScale || 1; if (volScale < 1) caps.push('최근 변동성이 평소의 1.5배 이상 → 계산 수량 50% 축소');
+  let volScale = r2.volScale || 1; if (volScale < 1) caps.push('최근 변동성이 평소의 1.5배 이상 → 계산 수량 50% 축소');
+  if (alertVol && !fOn){ volScale *= 0.5; caps.push('시장 동반 경보(경보 뒤 변동성 증가 경향) → 계산 수량 50% 축소 · 매수 여부 판단에는 미반영'); }
   const conf = Math.abs(T) >= 1 && agree >= 0.7 ? '높음' : Math.abs(T) >= 0.4 && agree >= 0.55 ? '보통' : '낮음';
 
   // 매수 계획
@@ -395,7 +404,7 @@ function deskEngine(o){
   if (!isF(stUp) && (!isF(s200) || px < s200)){
     const trig = isF(stDn) ? stDn : (res[0] ? res[0][1] : px + atr), stop = trig - 2 * atr, R = trig - stop;
     const t1c = res.find(x => x[1] >= trig + 1.5 * R), t1 = t1c ? t1c[1] : trig + 2 * R;
-    plan = { mode: 'confirm', entry: trig, stop, t1, t1src: t1c ? t1c[0] : '위험 대비 2배', t2: Math.max(trig + 3 * R, t1 + atr), rr: (t1 - trig) / R };
+    plan = { mode: 'confirm', atr, entry: trig, stop, t1, t1src: t1c ? t1c[0] : '위험 대비 2배', t2: Math.max(trig + 3 * R, t1 + atr), rr: (t1 - trig) / R };
   } else {
     const s1 = sup[0], s2 = sup.find(x => x[1] < (s1 ? s1[1] - 0.3 * atr : px));
     let top = s1 ? s1[1] : px - 0.5 * atr, bot = s2 ? Math.max(s2[1], top - 1.5 * atr) : top - atr, stop;
@@ -407,7 +416,7 @@ function deskEngine(o){
     const entry = (top + bot) / 2, R = entry - stop;
     const t1c = res.find(x => x[1] >= entry + 1.5 * R), t1 = t1c ? t1c[1] : entry + 2 * R;
     const near = res[0] && res[0][1] < entry + 1.5 * R ? res[0] : null;
-    plan = { mode: 'pullback', top, bot, entry, stop, t1, t1src: t1c ? t1c[0] : '위험 대비 2배', t2: Math.max(entry + 3 * R, t1 + atr), rr: (t1 - entry) / R,
+    plan = { mode: 'pullback', atr, top, bot, entry, stop, t1, t1src: t1c ? t1c[0] : '위험 대비 2배', t2: Math.max(entry + 3 * R, t1 + atr), rr: (t1 - entry) / R,
       s1name: s1 ? s1[0] : '현재가 부근', s2name: s2 ? s2[0] : 'ATR 기준', near, nearRR: near ? (near[1] - entry) / R : NaN };
   }
   // 보유 중일 때 (매도 계획)
@@ -418,7 +427,7 @@ function deskEngine(o){
   const $2 = x => '$' + x.toFixed(2);
   let summary = `${comps[0].txt}, 중기 추세는 ${isF(stUp) ? '상승' : '하락'}입니다. `;
   if (lv <= 1) summary += plan.mode === 'pullback'
-    ? `규칙상 매수를 검토할 수 있는 쪽이며, ${$2(plan.bot)}~${$2(plan.top)} 구간에서 나눠 사고 ${$2(plan.stop)} 아래에서 손절하는 계획의 보상/위험은 1:${plan.rr.toFixed(1)}입니다.`
+    ? `규칙상 매수를 검토할 수 있는 쪽이며, ${$2(plan.bot)}~${$2(plan.top)} 구간에서 나눠 사고 ${$2(plan.stop)} 아래에서 손절하는 계획의 위험:보상은 1:${plan.rr.toFixed(1)}입니다.`
     : `다만 아직 하락 구간이라 종가가 ${$2(plan.entry)} 위로 올라선 뒤에 매수를 검토하는 것이 규칙상 결론입니다.`;
   else if (lv === 2){ summary += T >= 0.4 ? '강세 근거가 우세하지만 아래 ※ 제한 조건에 걸려 관망이 규칙상 결론입니다. ' : '근거가 엇갈려 관망이 규칙상 결론입니다. ';
     summary += plan.mode === 'pullback' ? `산다면 ${$2(plan.bot)}~${$2(plan.top)} 눌림 구간까지 기다리는 방법이 있습니다.` : `종가가 ${$2(plan.entry)} 위로 올라서면 다시 검토하세요.`; }
@@ -465,7 +474,7 @@ function tailRisk(x){   // x: 일간 수익률 (비율). 반환값의 VaR·ES는
   // 4) 르장드르 PCE: Q(u) = Σ (2r+1) λ_{r+1} P*_r(u)  (균등 germ, 계수 = L-모멘트)
   const legQ = u => { let q = 0; for (let r = 0; r < 6; r++){ let pr = 0; for (let k = 0; k <= r; k++) pr += legC(r, k) * u ** k; q += (2 * r + 1) * lam[r] * pr; } return q; };
   const legInt = p => { let q = 0; for (let r = 0; r < 6; r++){ let pr = 0; for (let k = 0; k <= r; k++) pr += legC(r, k) * p ** (k + 1) / (k + 1); q += (2 * r + 1) * lam[r] * pr; } return q / p; };
-  add('르장드르 PCE', p => [-legQ(p), -legInt(p)], 'L-모멘트 6차');
+  add('르장드르 PCE', p => [-legQ(p), -legInt(p)], 'L-모멘트 6개 항 (최대 5차)');
   // 5) 에르미트 PCE: X = Σ a_k He_k(ξ), ξ = Φ⁻¹(경험 누적확률)  — 최소제곱 사영
   const KH = 6, Xm = sv.map((_, i) => hermite(invPhi((i + 0.5) / n), KH)), a = solveLS(Xm, sv);
   out.herm = a;
@@ -550,8 +559,8 @@ function volSignals(d){
   return S;
 }
 function vsBinom(k, n){ let p = 0, c = 1; for (let i = 0; i <= n; i++){ if (i >= k) p += c; c = c * (n - i) / (i + 1); } return n ? p / Math.pow(2, n) : 1; }
-// 신호 뒤 H일 수익률 − 같은 종목 아무 날의 H일 평균 − 왕복 비용. 신호는 10일 간격으로 하나만 (겹침 방지)
-function volEventStudy(list, cost, H = 20, COOL = 10){
+// 신호 뒤 H일 수익률 − 같은 종목 아무 날의 H일 평균 − 왕복 비용. 신호는 20일 간격으로 하나만 (같은 종목의 20일 결과 구간이 겹치지 않게)
+function volEventStudy(list, cost, H = 20, COOL = 20){
   const R = {}; VSIG.forEach(([k]) => { R[k] = { n: 0, ex: [], ex5: [], per: [] }; }); let m = 0;
   for (const d of list){ const C = d.ac && d.ac.length === d.c.length ? d.ac : d.c, n = C.length; if (n < 300) continue; m++;
     const S = volSignals(d); let b20 = 0, b5 = 0, cnt = 0;
@@ -577,7 +586,7 @@ function volStudyHTML(res, cost, universeNote){
     <div style="font-size:11px;color:var(--muted);margin-top:4px">${VSIG.map(([, nm, ds]) => `<b>${nm}</b>: ${ds}`).join('<br>')}</div>
     <div style="font-size:12px;margin-top:6px">합격 기준(미리 고정): 신호 30회 이상 · 비용을 뺀 20일 초과수익 중앙값 플러스 · 종목의 70% 이상에서 플러스 · p &lt; ${(0.05 / VSIG.length).toFixed(4)} (신호 ${VSIG.length}개를 함께 시험하므로 0.05 ÷ ${VSIG.length}).</div>
     <div style="font-size:12px;margin-top:4px">결론: <b style="color:${passN ? '#4DD0A0' : '#FF7B7B'}">${passN ? `${passN}개 신호가 기준을 통과` : '어떤 신호도 기준을 통과하지 못함'}</b>${passN ? ' — 통과해도 점수에 넣지 않고 진입 시점 필터 후보로만 봅니다.' : ' — 이 종목군에서는 글의 지표에 비용을 넘는 우위가 확인되지 않았습니다.'}</div>
-    <div style="font-size:11px;color:var(--muted);margin-top:4px">한계: ${universeNote} 종목들이 함께 움직여 p값은 낙관적입니다. 신호 당일 종가 매수 가정이며 세금은 빠졌습니다.</div>`;
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">한계: ${universeNote} 종목들이 함께 움직여 p값은 낙관적입니다. 수익률은 신호일 종가부터 측정한 사건 연구입니다(실제 매매의 체결 가정과는 별개). 세금은 빠졌습니다.</div>`;
 }
 
 /* ---------- 포트폴리오 위험 (과거 1년 일봉, 공분산 비대각 20% 축소) ---------- */
@@ -848,7 +857,123 @@ function demoSeries(sym, tf, tick = false){ const key = sym + '|' + tf;
     s.c[i] = nc; s.h[i] = Math.max(s.h[i], nc); s.l[i] = Math.min(s.l[i], nc); s.v[i] += Math.round(s.v[i] * 0.01 * Math.random()); }
   return demoCache[key]; }
 
-// 종목 목록 (앱 스크리너 · 일괄 검증과 같음)
+/* ---------- 레이더 3.0 실험판 (2026-12-02, 결과를 보기 전에 고정) ----------
+   목표: 20거래일 뒤 SPY 대비 초과수익의 "순위" · 특성 8개(그 날 종가까지의 정보만) · 날짜별로 순위화 · 릿지 회귀(λ = 0.1 × 표본 수)
+   학습: 직전 최대 504거래일, 평가 시점과 겹치지 않게 21거래일 비움 · 5거래일 간격 표본 · 이 설계는 바꾸지 않고 한 번만 검증 */
+const R3_VER = '3.0-exp (2026-12-02)', R3_H = 20, R3_STEP = 5, R3_TRAIN = 504, R3_PURGE = 21, R3_LAMBDA = 0.1;
+const R3_FEATS = ['12-1개월 모멘텀', '1개월 수익률', '5일 수익률', '60일 변동성', '1년 베타', '업종 대비 60일', '200일선 거리', '52주 고점 대비'];
+function r3Prep(d){ const c = (d.ac && d.ac.length === d.c.length ? d.ac : d.c).slice(), day = d.t.map(x => Math.floor(x / 86400)); return { c, day, idx: new Map(day.map((x, i) => [x, i])) }; }
+function r3Series(P, S, E){   // 종목 하나의 날짜별 특성 (i번째 값은 i일 종가까지의 정보만 사용)
+  const c = P.c, n = c.length, F = new Array(n).fill(null), lr = new Array(n).fill(NaN), sr = new Array(n).fill(NaN);
+  for (let i = 1; i < n; i++){ lr[i] = Math.log(c[i] / c[i - 1]); const j = S.idx.get(P.day[i]), j0 = S.idx.get(P.day[i - 1]); if (j != null && j0 === j - 1) sr[i] = Math.log(S.c[j] / S.c[j - 1]); }
+  for (let i = 253; i < n; i++){
+    let s1 = 0, s2 = 0; for (let k = i - 59; k <= i; k++){ s1 += lr[k]; s2 += lr[k] * lr[k]; } const vol = Math.sqrt(Math.max(0, s2 / 60 - (s1 / 60) ** 2) * 252);
+    let m = 0, ax = 0, ay = 0, axy = 0, ayy = 0; for (let k = i - 251; k <= i; k++){ if (isF(lr[k]) && isF(sr[k])){ m++; ax += lr[k]; ay += sr[k]; axy += lr[k] * sr[k]; ayy += sr[k] * sr[k]; } }
+    const beta = m > 120 ? (axy / m - ax / m * ay / m) / Math.max(1e-12, ayy / m - (ay / m) ** 2) : NaN;
+    let sm = 0, mx = 0; for (let k = i - 199; k <= i; k++) sm += c[k]; for (let k = i - 251; k <= i; k++) mx = Math.max(mx, c[k]);
+    let rs = NaN; if (E){ const e = E.idx.get(P.day[i]); if (e != null && e >= 60) rs = (c[i] / c[i - 60] - 1) - (E.c[e] / E.c[e - 60] - 1); }
+    F[i] = [c[i - 21] / c[i - 252] - 1, c[i] / c[i - 21] - 1, c[i] / c[i - 5] - 1, vol, beta, rs, c[i] / (sm / 200) - 1, c[i] / mx - 1]; }
+  return F; }
+function r3Rank(a){ const ok = a.map((v, i) => [v, i]).filter(p => isF(p[0])).sort((p, q) => p[0] - q[0]), r = a.map(() => 0), n = ok.length;   // -0.5~+0.5, 값 없음 = 0(가운데)
+  for (let k = 0; k < n;){ let e = k; while (e + 1 < n && ok[e + 1][0] === ok[k][0]) e++; const avg = (k + e) / 2;   // 동점은 평균 순위 (모두 같으면 전부 0)
+    for (let q = k; q <= e; q++) r[ok[q][1]] = n > 1 ? avg / (n - 1) - 0.5 : 0; k = e + 1; }
+  return r; }
+// 날짜별 횡단면: 같은 날 모든 종목의 특성·목표를 순위로 바꿈. M = { sym: { P, F } }, S = SPY prep
+function r3Panel(M, S, onlyLast){ const out = [], syms = Object.keys(M);
+  const start = 253, idxs = []; for (let j = S.c.length - 1; j >= start; j -= R3_STEP) idxs.unshift(j); if (onlyLast) idxs.splice(0, idxs.length - 1);
+  for (const j of idxs){ const dd = S.day[j], rows = [];
+    for (const s of syms){ const { P, F } = M[s], i = P.idx.get(dd); if (i == null || !F[i]) continue;
+      const k = i + R3_H, jk = j + R3_H, y = k < P.c.length && jk < S.c.length && P.day[k] === S.day[jk] ? (P.c[k] / P.c[i] - 1) - (S.c[jk] / S.c[j] - 1) : NaN; rows.push({ s, f: F[i], y }); }
+    if (rows.length < 20) continue;
+    const X = rows.map(() => []); for (let q = 0; q < R3_FEATS.length; q++){ const r = r3Rank(rows.map(x => x.f[q])); r.forEach((v, i) => X[i].push(v)); }
+    out.push({ j, dd, syms: rows.map(x => x.s), X, y: rows.map(x => x.y), yr: r3Rank(rows.map(x => x.y)) }); }
+  return out; }
+function r3Fit(panel){ const p = R3_FEATS.length, A = Array.from({ length: p }, () => new Array(p).fill(0)), b = new Array(p).fill(0); let N = 0;
+  for (const t of panel) t.X.forEach((x, i) => { if (!isF(t.y[i])) return; N++; for (let a = 0; a < p; a++){ b[a] += x[a] * t.yr[i]; for (let c = 0; c < p; c++) A[a][c] += x[a] * x[c]; } });
+  if (N < 200) return null; for (let a = 0; a < p; a++) A[a][a] += R3_LAMBDA * N / 12;   // 순위 특성 분산(1/12) 기준으로 정규화한 릿지
+  for (let a = 0; a < p; a++){ let mx = a; for (let r = a + 1; r < p; r++) if (Math.abs(A[r][a]) > Math.abs(A[mx][a])) mx = r; [A[a], A[mx]] = [A[mx], A[a]]; [b[a], b[mx]] = [b[mx], b[a]];
+    for (let r = a + 1; r < p; r++){ const f = A[r][a] / A[a][a]; for (let c = a; c < p; c++) A[r][c] -= f * A[a][c]; b[r] -= f * b[a]; } }
+  const w = new Array(p).fill(0); for (let a = p - 1; a >= 0; a--){ let s = b[a]; for (let c = a + 1; c < p; c++) s -= A[a][c] * w[c]; w[a] = s / A[a][a]; } return { w, N }; }
+const r3Score = (w, x) => x.reduce((s, v, q) => s + v * w[q], 0);
+function r3Spear(a, b){ const ok = a.map((v, i) => [v, b[i]]).filter(p => isF(p[0]) && isF(p[1])); if (ok.length < 10) return NaN; const ra = r3Rank(ok.map(p => p[0])), rb = r3Rank(ok.map(p => p[1]));
+  let sxy = 0, sxx = 0, syy = 0; ra.forEach((v, i) => { sxy += v * rb[i]; sxx += v * v; syy += rb[i] * rb[i]; }); return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN; }
+// 오늘 예측 (서버 기록용): 직전 최대 504거래일·21일 비운 표본으로 학습해 오늘 순위
+function r3Today(M, S){ const panel = r3Panel(M, S), last = panel[panel.length - 1]; if (!last || last.j !== S.c.length - 1) return null;
+  const tr = panel.filter(t => t.j <= last.j - R3_PURGE && t.j >= last.j - R3_TRAIN), fit = r3Fit(tr); if (!fit) return null;
+  const sc = last.X.map(x => r3Score(fit.w, x)), rk = r3Rank(sc); return { dd: last.dd, w: fit.w, N: fit.N, rows: last.syms.map((s, i) => ({ s, score: sc[i], pct: rk[i] + 0.5 })) }; }
+
+/* ---------- 레이더 3.1 메타러닝 실험 (2026-12-03, 결과를 보기 전에 고정) ----------
+   질문: 20거래일 뒤 주가가 오를까(1) 내릴까(0) · 특성 30개 = 앱의 지표들(그날 종가까지만) + 시장(SPY) 상태
+   모델: 로지스틱 회귀. 메타러닝 = Reptile(1차 MAML): 종목 하나 = 과제 하나로 보고 "빨리 적응하기 좋은 시작점"을 70종목에서 학습한 뒤,
+   예측할 때 그 종목의 최근 120거래일(결과가 이미 나온 표본만)로 5단계 적응 · 학습 창: 직전 504거래일, 21일 비움
+   비교: 같은 조건의 (1) 전체 묶음 로지스틱(적응 없음) (2) 종목별로 처음부터 10단계 학습 (3) 학습 기간 상승 비율(기본 확률) */
+const ML_VER = '3.1-meta (2026-12-03)', ML_H = 20, ML_STEP = 5, ML_TRAIN = 504, ML_PURGE = 21, ML_ADAPT = 120;
+// 적응 단계(내부 학습): 메타학습과 예측 때 똑같이 5단계 · 학습률 0.1 · 시작점에서 멀어지지 않게 0.5 — 표본 24개에 특성 30개라 과하게 맞추지 않도록 보수적으로 (실제 데이터를 보기 전에 정함)
+const ML_IN = { steps: 5, lr: 0.1, l2: 0.5 };
+const ML_FEATS = ['12-1개월 모멘텀', '1개월 수익률', '5일 수익률', '60일 변동성', '1년 베타', '업종 대비 60일', '200일선 거리', '52주 고점 대비',
+  '50일선 거리', 'RSI(14)', 'MACD 히스토그램', '볼린저 %B', 'Supertrend 방향', 'Supertrend 거리', 'ATR(14)%', 'CHOP(14)', 'TTM 압축', 'TTM 모멘텀',
+  'ADX(14)', 'DI 차이', 'KAMA 5일 기울기', '거래량 비율(20일)', 'OBV 20일 기울기', '1일 자기상관(60일)', '분산비율 VR(5)', 'SPY 상관(60일)', '레이더 2.0 점수',
+  'SPY 3개월 수익률', 'SPY 200일선 거리', 'SPY 20일 변동성'];
+// 종목 하나의 날짜별 특성 행렬 (i번째 = i일 종가까지의 정보만) · d: 일봉(t,o,h,l,c,v,ac), S·E: SPY·업종 ETF 일봉(r3Prep 형식), Sd: SPY 일봉 원본
+function mlSeries(d, S, E, Sd){
+  const C = adjOf(d), H = d.h, L = d.l, Cr = d.c, V = d.v || [], n = C.length, P = r3Prep(d), F3 = r3Series(P, S, E);
+  const rsi = rsiF(C, 14), mac = macdF(C, 12, 26, 9), bb = bollinger(C, 20, 2), st = supertrend(H, L, Cr, 10, 3), atr = wilder(trueRange(H, L, Cr), 14), chop = chopF(H, L, Cr, 14);
+  const ttm = ttmF(H, L, Cr, 20, 2, 1.5), adx = adxF(H, L, Cr, 14), kama = kamaF(C, 10, 2, 30), s50 = movMean(C, 50); let r2 = null; try { r2 = radar2Series(d); } catch (e) {}
+  const lr = C.map((x, i) => i ? Math.log(x / C[i - 1]) : NaN), sl = new Array(n).fill(NaN); for (let i = 1; i < n; i++){ const j = S.idx.get(P.day[i]), j0 = S.idx.get(P.day[i - 1]); if (j != null && j0 === j - 1) sl[i] = Math.log(S.c[j] / S.c[j - 1]); }
+  const obv = new Array(n).fill(0); for (let i = 1; i < n; i++) obv[i] = obv[i - 1] + (isF(V[i]) ? Math.sign(C[i] - C[i - 1]) * V[i] : 0);
+  const Sc = Sd ? adjOf(Sd) : null, Sday = Sd ? Sd.t.map(x => Math.floor(x / 86400)) : null, Sidx = Sd ? new Map(Sday.map((x, i) => [x, i])) : null;
+  const F = new Array(n).fill(null);
+  for (let i = 260; i < n; i++){ const f3 = F3[i]; if (!f3) continue;
+    let vs = 0, vm = 0; for (let k = i - 19; k <= i; k++) if (isF(V[k])){ vs += V[k]; vm++; }
+    const vrat = vm && vs > 0 && isF(V[i]) && V[i] > 0 ? Math.log(V[i] / (vs / vm)) : NaN, obvS = vs > 0 ? (obv[i] - obv[i - 20]) / vs : NaN;
+    const a = lr.slice(i - 59, i), b = lr.slice(i - 58, i + 1), ac1 = corr(a, b), x120 = lr.slice(i - 119, i + 1).filter(isF), vr5 = x120.length > 60 ? vrStat(x120, 5).vr : NaN;
+    const pa = [], pb = []; for (let k = i - 59; k <= i; k++) if (isF(lr[k]) && isF(sl[k])){ pa.push(lr[k]); pb.push(sl[k]); } const cs = pa.length > 30 ? corr(pa, pb) : NaN;
+    const line = isF(st.up[i]) ? st.up[i] : st.dn[i];
+    let m63 = NaN, sd200 = NaN, sv20 = NaN; if (Sc){ const j = Sidx.get(P.day[i]); if (j != null && j >= 252){ m63 = Sc[j] / Sc[j - 63] - 1; let s = 0; for (let k = j - 199; k <= j; k++) s += Sc[k]; sd200 = Sc[j] / (s / 200) - 1;
+      let q1 = 0, q2 = 0; for (let k = j - 19; k <= j; k++){ const r = Math.log(Sc[k] / Sc[k - 1]); q1 += r; q2 += r * r; } sv20 = Math.sqrt(Math.max(0, q2 / 20 - (q1 / 20) ** 2) * 252); } }
+    F[i] = [...f3, C[i] / s50[i] - 1, isF(rsi[i]) ? rsi[i] / 100 - 0.5 : NaN, mac.h[i] / C[i], bb.up[i] - bb.lo[i] > 0 ? (C[i] - bb.lo[i]) / (bb.up[i] - bb.lo[i]) : NaN,
+      isF(st.up[i]) ? 1 : -1, isF(line) ? Cr[i] / line - 1 : NaN, atr[i] / Cr[i], chop[i] / 100, ttm.sqz[i] ? 1 : 0, ttm.mom[i] / Cr[i], adx.adx[i] / 100, (adx.pdi[i] - adx.mdi[i]) / 100,
+      isF(kama[i - 5]) && kama[i - 5] > 0 ? kama[i] / kama[i - 5] - 1 : NaN, vrat, obvS, ac1, vr5, cs, r2 && isF(r2.score[i]) ? r2.score[i] / 100 : NaN, m63, sd200, sv20]; }
+  return { P, F, C }; }
+// 표본: SPY 달력에서 5거래일마다, 종목별 특성과 정답(20일 뒤 상승 1 / 하락 0)
+function mlSamples(M, S){ const out = [], js = []; for (let j = S.c.length - 1; j >= 260; j -= ML_STEP) js.unshift(j);   // 마지막 날(오늘)이 반드시 포함되도록 끝에서부터 5일 간격
+  for (const j of js){ const dd = S.day[j];
+    for (const s of Object.keys(M)){ const { P, F, C } = M[s], i = P.idx.get(dd); if (i == null || !F[i]) continue; const y = i + ML_H < C.length ? (C[i + ML_H] > C[i] ? 1 : 0) : NaN, ret = i + ML_H < C.length ? C[i + ML_H] / C[i] - 1 : NaN; out.push({ j, dd, s, x: F[i], y, ret }); } }
+  return out; }
+function mlStdz(rows){ const p = ML_FEATS.length, mu = new Array(p).fill(0), sd = new Array(p).fill(0), cnt = new Array(p).fill(0);
+  for (const r of rows) r.x.forEach((v, q) => { if (isF(v)){ mu[q] += v; cnt[q]++; } }); mu.forEach((_, q) => { mu[q] = cnt[q] ? mu[q] / cnt[q] : 0; });
+  for (const r of rows) r.x.forEach((v, q) => { if (isF(v)) sd[q] += (v - mu[q]) ** 2; }); sd.forEach((_, q) => { sd[q] = cnt[q] > 1 ? Math.sqrt(sd[q] / (cnt[q] - 1)) || 1 : 1; });
+  return x => x.map((v, q) => isF(v) ? Math.max(-4, Math.min(4, (v - mu[q]) / sd[q])) : 0); }
+const mlSig = z => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+const mlP = (w, z) => mlSig(w[0] + z.reduce((a, v, q) => a + v * w[q + 1], 0));
+// 로지스틱 경사하강 (전체 묶음): anchor가 있으면 그 점에서 멀어지지 않게(적응용), 없으면 0 쪽으로 L2
+function mlGD(w0, Z, Y, steps, lr, l2, anchor){ const w = w0.slice(), p = w.length;
+  for (let it = 0; it < steps; it++){ const g = new Array(p).fill(0); for (let i = 0; i < Z.length; i++){ const e = mlP(w, Z[i]) - Y[i]; g[0] += e; for (let q = 1; q < p; q++) g[q] += e * Z[i][q - 1]; }
+    for (let q = 0; q < p; q++) w[q] -= lr * (g[q] / Math.max(1, Z.length) + l2 * (w[q] - (anchor ? anchor[q] : 0)) * (q ? 1 : 0)); }
+  return w; }
+// Reptile 메타학습: 과제(종목)를 돌아가며 10단계 학습 → 시작점을 그 결과 쪽으로 조금씩 이동
+function mlReptile(tasks, iters = 400){ const p = ML_FEATS.length + 1; let th = new Array(p).fill(0); const keys = Object.keys(tasks).filter(k => tasks[k].Z.length >= 20); if (!keys.length) return null;
+  let seed = 12345; const U = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let it = 0; it < iters; it++){ const T = tasks[keys[Math.floor(U() * keys.length)]], phi = mlGD(th, T.Z, T.Y, ML_IN.steps, ML_IN.lr, ML_IN.l2, th), eps = 0.2 * (1 - it / iters) + 0.02;
+    th = th.map((v, q) => v + eps * (phi[q] - v)); }
+  return th; }
+// 하나의 학습 시점: 표준화·메타 시작점·묶음 모델·기본 확률
+function mlTrain(rows){ const tr = rows.filter(r => isF(r.y)); if (tr.length < 500) return null; const zf = mlStdz(tr), tasks = {};
+  for (const r of tr){ const T = tasks[r.s] = tasks[r.s] || { Z: [], Y: [] }; T.Z.push(zf(r.x)); T.Y.push(r.y); }
+  const Z = tr.map(r => zf(r.x)), Y = tr.map(r => r.y), base = Y.reduce((a, v) => a + v, 0) / Y.length;
+  return { zf, meta: mlReptile(tasks), pooled: mlGD(new Array(ML_FEATS.length + 1).fill(0), Z, Y, 300, 0.5, 0.001, null), base }; }
+// 종목 하나 예측: 그 종목의 최근 120거래일 표본(결과가 이미 나온 것만)으로 적응
+function mlPredict(model, hist, x){ const z = model.zf(x), Zh = hist.map(r => model.zf(r.x)), Yh = hist.map(r => r.y);
+  const meta = Zh.length >= 5 ? mlGD(model.meta, Zh, Yh, ML_IN.steps, ML_IN.lr, ML_IN.l2, model.meta) : model.meta, scratch = Zh.length >= 5 ? mlGD(new Array(ML_FEATS.length + 1).fill(0), Zh, Yh, ML_IN.steps, ML_IN.lr, ML_IN.l2, null) : null;
+  return { meta: mlP(meta, z), pooled: mlP(model.pooled, z), scratch: scratch ? mlP(scratch, z) : model.base, base: model.base }; }
+function mlAUC(P, Y){ const o = P.map((p, i) => [p, Y[i]]).sort((a, b) => a[0] - b[0]); let rs = 0, np = 0;   // 동점은 평균 순위 (예측이 모두 같으면 정확히 0.5)
+  for (let k = 0; k < o.length;){ let e = k; while (e + 1 < o.length && o[e + 1][0] === o[k][0]) e++; const avg = (k + e) / 2 + 1; for (let q = k; q <= e; q++) if (o[q][1]){ rs += avg; np++; } k = e + 1; }
+  const nn = o.length - np; return np && nn ? (rs - np * (np + 1) / 2) / (np * nn) : NaN; }
+// 오늘 예측 (서버 기록용)
+function mlToday(M, S){ const rows = mlSamples(M, S), J = S.c.length - 1, today = rows.filter(r => r.j === J); if (!today.length) return null;
+  const model = mlTrain(rows.filter(r => r.j <= J - ML_PURGE && r.j >= J - ML_TRAIN)); if (!model || !model.meta) return null;
+  return { dd: S.day[J], base: model.base, rows: today.map(r => { const hist = rows.filter(h => h.s === r.s && h.j <= J - ML_PURGE && h.j >= J - ML_PURGE - ML_ADAPT && isF(h.y)), p = mlPredict(model, hist, r.x); return { s: r.s, p: p.meta, pooled: p.pooled }; }) }; }
+
 const UNIVERSE = [['SPY', '미국 대형주'], ['QQQ', '나스닥100'], ['IWM', '미국 소형주'], ['XLK', '기술'], ['XLF', '금융'], ['XLE', '에너지'],
   ['XLV', '헬스케어'], ['XLU', '유틸리티'], ['EFA', '선진국(미국 외)'], ['EEM', '신흥국'], ['TLT', '미 장기국채'], ['GLD', '금']];
 const TOP_US = ['AAPL', 'NVDA', 'MSFT', 'GOOGL', 'AMZN', 'TSM', 'AVGO', 'META', 'TSLA', 'LLY', 'BRK-B', 'WMT', 'MU', 'JPM',
