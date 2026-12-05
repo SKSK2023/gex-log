@@ -7,7 +7,7 @@
 import fs from 'fs';
 import vm from 'vm';
 
-export const MOM_VER = '1.0 (2026-12-05)';
+export const MOM_VER = '1.1 (2026-12-05)';   // 1.1: 시점별 구성(생존 편향 제거) 추가 — 신호·기간·합격 기준은 1.0과 같음
 const OUT = 'data/momentum', UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 const PROXY = 'https://stock-proxy.schoigatech.workers.dev/?url=';
 const fin = x => Number.isFinite(x), r4 = x => fin(x) ? Math.round(x * 1e4) / 1e4 : null;
@@ -21,11 +21,25 @@ function loadEngine(file = 'rules/radar_engine.js'){
 export async function constituents(fetchFn = fetch, minN = 400){
   const fix = s => s.trim().toUpperCase().replace(/\./g, '-');
   try { const r = await fetchFn('https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv', { headers: { 'User-Agent': UA } });
-    if (r.ok){ const t = await r.text(), rows = t.split(/\r?\n/).slice(1).map(l => l.split(',')[0]).filter(s => /^[A-Za-z.\-]{1,6}$/.test(s)).map(fix); if (rows.length >= minN) return { list: [...new Set(rows)], src: 'datasets/s-and-p-500-companies' }; } } catch (e) {}
+    if (r.ok){ const t = await r.text(), rows = t.split(/\r?\n/).slice(1).map(l => l.split(',')[0]).filter(s => /^(?=.*[A-Za-z])[A-Za-z0-9.\-]{1,6}$/.test(s)).map(fix); if (rows.length >= minN) return { list: [...new Set(rows)], src: 'datasets/s-and-p-500-companies' }; } } catch (e) {}
   const r = await fetchFn('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', { headers: { 'User-Agent': UA } }); const h = await r.text();
   const tb = h.slice(h.indexOf('id="constituents"')), end = tb.indexOf('</table>'), body = tb.slice(0, end > 0 ? end : undefined), out = [];
   for (const m of body.matchAll(/<tr>\s*<td>\s*<a[^>]*>([A-Z.]{1,6})<\/a>/g)) out.push(fix(m[1]));
   if (out.length < minN) throw new Error('S&P 500 목록을 받지 못했습니다'); return { list: [...new Set(out)], src: 'wikipedia' }; }
+
+// 위키백과 "Selected changes to the list of S&P 500 components" 표 → [{ date, add, rem }]
+export async function changes(fetchFn = fetch){
+  const r = await fetchFn('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', { headers: { 'User-Agent': UA } }); if (!r.ok) throw new Error('위키백과 HTTP ' + r.status);
+  const h = await r.text(), i0 = h.indexOf('id="changes"'); if (i0 < 0) throw new Error('편입·편출 표를 찾지 못했습니다');
+  const tb = h.slice(i0, h.indexOf('</table>', i0)), txt = x => x.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#160;|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(), fix = s => s.toUpperCase().replace(/\./g, '-');
+  const out = []; let lastDate = null;
+  for (const tr of tb.split(/<tr[^>]*>/).slice(1)){ const cells = [...tr.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(m => txt(m[1])); if (!cells.length || /<th/.test(tr) && !/<td/.test(tr)) continue;
+    let c = cells, dt = Date.parse(c[0]); if (fin(dt) && c.length >= 5){ lastDate = dt; c = c.slice(1); } else if (!lastDate) continue;   /* 날짜 칸이 rowspan으로 합쳐진 줄은 앞 날짜 */
+    const add = /^(?=.*[A-Za-z])[A-Za-z0-9.\-]{1,6}$/.test(c[0] || '') ? fix(c[0]) : null, rem = /^(?=.*[A-Za-z])[A-Za-z0-9.\-]{1,6}$/.test(c[2] || '') ? fix(c[2]) : null;
+    if (add || rem) out.push({ date: new Date(lastDate).toISOString().slice(0, 10), add, rem }); }
+  if (out.length < 50) throw new Error('편입·편출 기록이 너무 적습니다 (' + out.length + ')'); return out; }
+// 날짜 d 시점의 구성 = 현재 구성에서 d 이후의 변경을 거꾸로 되돌린 것
+export function membersAt(current, CH, d){ const S = new Set(current); for (const c of CH.slice().sort((a, b) => a.date < b.date ? 1 : -1)){ if (c.date <= d) break; if (c.add) S.delete(c.add); if (c.rem) S.add(c.rem); } return S; }
 
 let viaProxy = false;
 export async function dailyLong(sym, fetchFn = fetch, years = 11.2){
@@ -50,7 +64,7 @@ function spearman(x, y){ const n = x.length; if (n < 20) return NaN; const rx = 
 function nwT(a, lag){ const n = a.length; if (n < 12) return NaN; const m = a.reduce((s, v) => s + v, 0) / n, e = a.map(v => v - m); let s = e.reduce((t, v) => t + v * v, 0) / n;
   for (let L = 1; L <= lag; L++){ let c = 0; for (let i = L; i < n; i++) c += e[i] * e[i - L]; s += 2 * (1 - L / (lag + 1)) * c / n; } return s > 0 ? m / Math.sqrt(s / n) : NaN; }
 
-export function study(D, spy, R2){
+export function study(D, spy, R2, memberFn = null){
   // 달마다 마지막 거래일 (SPY 기준)
   const me = []; for (let i = 0; i < spy.date.length; i++){ const nx = spy.date[i + 1]; if (!nx || nx.slice(0, 7) !== spy.date[i].slice(0, 7)) me.push(spy.date[i]); }
   const cur = new Date().toISOString().slice(0, 7); if (me.length && me[me.length - 1].slice(0, 7) === cur) me.pop();   /* 진행 중인 달 제외 */
@@ -58,28 +72,37 @@ export function study(D, spy, R2){
   for (const s of syms){ const d = D[s], ix = new Map(d.date.map((x, i) => [x, i])); P[s] = me.map(x => { const i = ix.get(x); return i == null ? NaN : d.ac[i]; });
     if (R2) SC[s] = me.map(x => { const i = ix.get(x); return i == null || !R2[s] ? NaN : R2[s][i]; }); }
   const SIG = { mom12_1: (s, m) => m >= 12 ? P[s][m - 1] / P[s][m - 12] - 1 : NaN, mom6_1: (s, m) => m >= 6 ? P[s][m - 1] / P[s][m - 6] - 1 : NaN, ...(R2 ? { radar2: (s, m) => SC[s][m] } : {}) };
-  const out = {};
+  const out = {}, COVG = {};
   for (const [nm, f] of Object.entries(SIG)){ out[nm] = {};
     for (const h of [1, 3, 6]){ const IC = [], SPD = [], TOP = [], YR = {};
       for (let m = 12; m + h < me.length; m++){ const X = [], Y = [];
-        for (const s of syms){ const x = f(s, m), y = P[s][m + h] / P[s][m] - 1; if (fin(x) && fin(y)){ X.push(x); Y.push(y); } }
-        if (X.length < 100) continue; const ic = spearman(X, Y); if (!fin(ic)) continue; IC.push(ic); const yr = me[m].slice(0, 4); (YR[yr] = YR[yr] || []).push(ic);
+        const M = memberFn ? memberFn(me[m]) : null;
+        for (const s of syms){ if (M && !M.has(s)) continue; const x = f(s, m), y = P[s][m + h] / P[s][m] - 1; if (fin(x) && fin(y)){ X.push(x); Y.push(y); } }
+        if (X.length < 100) continue; if (M){ (COVG[m] = COVG[m] || { mem: M.size, used: 0 }).used = Math.max(COVG[m].used, X.length); } const ic = spearman(X, Y); if (!fin(ic)) continue; IC.push(ic); const yr = me[m].slice(0, 4); (YR[yr] = YR[yr] || []).push(ic);
         const o = X.map((x, i) => [x, Y[i]]).sort((a, b) => b[0] - a[0]), k = Math.max(1, Math.floor(o.length / 10)), mean = a => a.reduce((t, v) => t + v[1], 0) / a.length;
         const top = mean(o.slice(0, k)), bot = mean(o.slice(-k)), all = mean(o); SPD.push(top - bot); TOP.push(top - all - 0.002); }
       const avg = a => a.length ? a.reduce((t, v) => t + v, 0) / a.length : NaN, yrs = Object.entries(YR).map(([y, a]) => ({ y, ic: r4(avg(a)), n: a.length }));
       const r = { months: IC.length, ic: r4(avg(IC)), t: r4(nwT(IC, h - 1)), yearPos: yrs.length ? r4(yrs.filter(q => q.ic > 0).length / yrs.length) : null, spread: r4(avg(SPD)), topNet: r4(avg(TOP)), years: yrs };
       r.pass = !!(r.ic > 0 && r.t > 2 && r.yearPos >= 0.6 && r.topNet > 0); out[nm][h] = r; } }
-  return { months: me.length, first: me[0], last: me[me.length - 1], res: out }; }
+  const cv = Object.values(COVG), cover = cv.length ? Math.round(cv.reduce((t, q) => t + q.used / q.mem, 0) / cv.length * 1000) / 1000 : null;
+  return { months: me.length, first: me[0], last: me[me.length - 1], res: out, cover }; }
 
 export async function main(opts = {}){
   const fetchFn = opts.fetch || fetch, t0 = Date.now(), E = loadEngine();
   const U = await constituents(fetchFn, opts.minN || 400); console.log(`S&P 500 구성 ${U.list.length}종목 (${U.src})`);
-  const spy = await dailyLong('SPY', fetchFn); const D = {}, fail = []; let k = 0;
-  const queue = U.list.slice(); await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length){ const s = queue.shift(); try { const d = await dailyLong(s, fetchFn); if (d.c.length > 300) D[s] = d; else fail.push(s); } catch (e) { fail.push(s); } if (++k % 50 === 0) console.log(`${k}/${U.list.length}`); await new Promise(r => setTimeout(r, 120)); } }));
+  let CH = null; try { CH = await changes(fetchFn); console.log(`편입·편출 기록 ${CH.length}건 (${CH[CH.length - 1].date} ~ ${CH[0].date})`); } catch (e) { console.log('⚠ 시점별 구성 복원 실패: ' + e.message); }
+  const spy = await dailyLong('SPY', fetchFn), startD = spy.date[0];
+  const removed = CH ? [...new Set(CH.filter(c => c.rem && c.date >= startD).map(c => c.rem))].filter(s => !U.list.includes(s)) : [];
+  const D = {}, fail = []; let k = 0;
+  const queue = [...U.list, ...removed]; await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length){ const s = queue.shift(); try { const d = await dailyLong(s, fetchFn); if (d.c.length > 300) D[s] = d; else fail.push(s); } catch (e) { fail.push(s); } if (++k % 50 === 0) console.log(`${k}/${U.list.length + removed.length}`); await new Promise(r => setTimeout(r, 120)); } }));
   console.log(`받음 ${Object.keys(D).length} · 실패 ${fail.length}`);
   let R2 = null; if (E && E.radar2Series){ R2 = {}; for (const s of Object.keys(D)){ try { R2[s] = E.radar2Series(D[s]).score; } catch (e) {} } }
-  const S = study(D, spy, R2);
-  const res = { ver: MOM_VER, ruleVer: E ? E.RULE_VER : null, date: new Date().toISOString().slice(0, 10), universe: U.list.length, src: U.src, ok: Object.keys(D).length, failed: fail.slice(0, 60), failN: fail.length, ...S, secs: Math.round((Date.now() - t0) / 1000),
+  const DC = Object.fromEntries(U.list.filter(s => D[s]).map(s => [s, D[s]]));   /* 1.0과 같은 "현재 구성" 계산 */
+  const S = study(DC, spy, R2 ? Object.fromEntries(Object.keys(DC).map(s => [s, R2[s]])) : null);
+  let PIT = null; if (CH){ const cache = new Map(), mf = d => { if (!cache.has(d)) cache.set(d, membersAt(U.list, CH, d)); return cache.get(d); };
+    const P2 = study(D, spy, R2, mf), remOK = removed.filter(s => D[s]).length;
+    PIT = { res: P2.res, cover: P2.cover, removed: removed.length, removedOK: remOK, changes: CH.length, note: '위키백과 편입·편출 기록으로 매달의 실제 구성을 복원. 상장폐지(인수·파산)된 종목은 Yahoo에 자료가 없어 빠짐 → 생존 편향이 줄었지만 완전히 없어지지는 않음' }; }
+  const res = { ver: MOM_VER, ruleVer: E ? E.RULE_VER : null, date: new Date().toISOString().slice(0, 10), universe: U.list.length, src: U.src, ok: Object.keys(DC).length, pit: PIT, failed: fail.slice(0, 60), failN: fail.length, ...S, secs: Math.round((Date.now() - t0) / 1000),
     note: '현재 S&P 500 구성으로 과거를 계산(생존 편향: 그사이 빠진 부진 종목이 없음). 수정주가 · 매달 마지막 거래일 종가 기준 · 비용 왕복 0.2%' };
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(`${OUT}/result.json`, JSON.stringify(res)); console.log(`완료 ${res.secs}초 · ${OUT}/result.json`);
   return res; }
