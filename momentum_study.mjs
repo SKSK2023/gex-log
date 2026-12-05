@@ -28,13 +28,20 @@ export async function constituents(fetchFn = fetch, minN = 400){
   if (out.length < minN) throw new Error('S&P 500 목록을 받지 못했습니다'); return { list: [...new Set(out)], src: 'wikipedia' }; }
 
 // 위키백과 "Selected changes to the list of S&P 500 components" 표 → [{ date, add, rem }]
+const WIKI_UA = 'gex-log-momentum/1.1 (https://github.com/SKSK2023/gex-log; research script)';   /* 위키미디어 정책: 스크립트는 자신을 밝히는 User-Agent */
+async function wikiHTML(fetchFn){ const errs = [];
+  const tries = [['API', 'https://en.wikipedia.org/w/api.php?action=parse&page=List_of_S%26P_500_companies&prop=text&format=json&formatversion=2', WIKI_UA, true],
+                 ['페이지', 'https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', WIKI_UA, false], ['페이지(브라우저)', 'https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', UA, false]];
+  for (const [nm, url, ua, isApi] of tries){ try { const r = await fetchFn(url, { headers: { 'User-Agent': ua, 'Api-User-Agent': WIKI_UA, 'Accept': isApi ? 'application/json' : 'text/html' } }); if (!r.ok){ errs.push(`${nm} HTTP ${r.status}`); continue; }
+      const h = isApi ? ((await r.json()).parse || {}).text || '' : await r.text(); if (h.includes('id="changes"')) return h; errs.push(`${nm}: 표 없음`); } catch (e) { errs.push(`${nm}: ${e.message}`); } }
+  throw new Error('위키백과 접속 실패 — ' + errs.join(' · ')); }
 export async function changes(fetchFn = fetch){
-  const r = await fetchFn('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', { headers: { 'User-Agent': UA } }); if (!r.ok) throw new Error('위키백과 HTTP ' + r.status);
-  const h = await r.text(), i0 = h.indexOf('id="changes"'); if (i0 < 0) throw new Error('편입·편출 표를 찾지 못했습니다');
+  const h = await wikiHTML(fetchFn), i0 = h.indexOf('id="changes"');
   const tb = h.slice(i0, h.indexOf('</table>', i0)), txt = x => x.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#160;|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(), fix = s => s.toUpperCase().replace(/\./g, '-');
   const out = []; let lastDate = null;
   for (const tr of tb.split(/<tr[^>]*>/).slice(1)){ const cells = [...tr.matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map(m => txt(m[1])); if (!cells.length || /<th/.test(tr) && !/<td/.test(tr)) continue;
-    let c = cells, dt = Date.parse(c[0]); if (fin(dt) && c.length >= 5){ lastDate = dt; c = c.slice(1); } else if (!lastDate) continue;   /* 날짜 칸이 rowspan으로 합쳐진 줄은 앞 날짜 */
+    const dm = (cells[0] || '').match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}/);
+    let c = cells.map(x => x.replace(/\[[^\]]*\]/g, '').trim()), dt = dm ? Date.parse(dm[0] + ' UTC') : NaN; if (fin(dt) && c.length >= 5){ lastDate = dt; c = c.slice(1); } else if (!lastDate) continue;   /* 날짜 칸이 rowspan으로 합쳐진 줄은 앞 날짜 */
     const add = /^(?=.*[A-Za-z])[A-Za-z0-9.\-]{1,6}$/.test(c[0] || '') ? fix(c[0]) : null, rem = /^(?=.*[A-Za-z])[A-Za-z0-9.\-]{1,6}$/.test(c[2] || '') ? fix(c[2]) : null;
     if (add || rem) out.push({ date: new Date(lastDate).toISOString().slice(0, 10), add, rem }); }
   if (out.length < 50) throw new Error('편입·편출 기록이 너무 적습니다 (' + out.length + ')'); return out; }
@@ -90,7 +97,7 @@ export function study(D, spy, R2, memberFn = null){
 export async function main(opts = {}){
   const fetchFn = opts.fetch || fetch, t0 = Date.now(), E = loadEngine();
   const U = await constituents(fetchFn, opts.minN || 400); console.log(`S&P 500 구성 ${U.list.length}종목 (${U.src})`);
-  let CH = null; try { CH = await changes(fetchFn); console.log(`편입·편출 기록 ${CH.length}건 (${CH[CH.length - 1].date} ~ ${CH[0].date})`); } catch (e) { console.log('⚠ 시점별 구성 복원 실패: ' + e.message); }
+  let CH = null, pitError = null; try { CH = await changes(fetchFn); console.log(`편입·편출 기록 ${CH.length}건 (${CH[CH.length - 1].date} ~ ${CH[0].date})`); } catch (e) { pitError = e.message; console.log('⚠ 시점별 구성 복원 실패: ' + e.message); }
   const spy = await dailyLong('SPY', fetchFn), startD = spy.date[0];
   const removed = CH ? [...new Set(CH.filter(c => c.rem && c.date >= startD).map(c => c.rem))].filter(s => !U.list.includes(s)) : [];
   const D = {}, fail = []; let k = 0;
@@ -102,7 +109,7 @@ export async function main(opts = {}){
   let PIT = null; if (CH){ const cache = new Map(), mf = d => { if (!cache.has(d)) cache.set(d, membersAt(U.list, CH, d)); return cache.get(d); };
     const P2 = study(D, spy, R2, mf), remOK = removed.filter(s => D[s]).length;
     PIT = { res: P2.res, cover: P2.cover, removed: removed.length, removedOK: remOK, changes: CH.length, note: '위키백과 편입·편출 기록으로 매달의 실제 구성을 복원. 상장폐지(인수·파산)된 종목은 Yahoo에 자료가 없어 빠짐 → 생존 편향이 줄었지만 완전히 없어지지는 않음' }; }
-  const res = { ver: MOM_VER, ruleVer: E ? E.RULE_VER : null, date: new Date().toISOString().slice(0, 10), universe: U.list.length, src: U.src, ok: Object.keys(DC).length, pit: PIT, failed: fail.slice(0, 60), failN: fail.length, ...S, secs: Math.round((Date.now() - t0) / 1000),
+  const res = { ver: MOM_VER, ruleVer: E ? E.RULE_VER : null, date: new Date().toISOString().slice(0, 10), universe: U.list.length, src: U.src, ok: Object.keys(DC).length, pit: PIT, pitError, failed: fail.slice(0, 60), failN: fail.length, ...S, secs: Math.round((Date.now() - t0) / 1000),
     note: '현재 S&P 500 구성으로 과거를 계산(생존 편향: 그사이 빠진 부진 종목이 없음). 수정주가 · 매달 마지막 거래일 종가 기준 · 비용 왕복 0.2%' };
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(`${OUT}/result.json`, JSON.stringify(res)); console.log(`완료 ${res.secs}초 · ${OUT}/result.json`);
   return res; }
