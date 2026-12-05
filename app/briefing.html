@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오늘의 브리핑</title>
+<style>
+:root{--bg:#0B0F17;--panel:#131A26;--panel2:#1B2433;--line:#2A3446;--txt:#DCE3EE;--muted:#93A0B4;--dim:#667387;
+  --blue:#4C8DFF;--amber:#F2B33D;--red:#F0605D;--green:#2FC48D;--teal:#26A69A;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Noto Sans KR",sans-serif;font-size:13px;-webkit-text-size-adjust:100%}
+button{font:inherit;color:#fff;background:var(--blue);border:0;border-radius:6px;height:36px;padding:0 14px;font-weight:700;cursor:pointer}button:disabled{opacity:.5}
+button:focus-visible{outline:2px solid #9CC2FF;outline-offset:2px}
+main{max-width:1100px;margin:0 auto;padding:12px 12px 30px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.head h1{font-size:18px;margin:0}.head .sub{color:var(--muted);font-size:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px}
+.card h2{font-size:14px;margin:0 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.concl{border-width:1.5px}.concl .big{font-size:15px;font-weight:700;line-height:1.55;margin:4px 0}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#0B0F17}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;background:#2A3040;color:#AEB7C6}
+.tline{display:grid;grid-template-columns:22px 1fr;gap:5px 8px;font-size:12.5px;line-height:1.55}.tline .ic{text-align:center}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;text-align:right;border-bottom:1px solid #232C3B;vertical-align:top}th:first-child,td:first-child{text-align:left}th{color:var(--dim);font-weight:600;white-space:nowrap}
+td small{color:var(--dim);display:block;font-size:10.5px}
+.scroll{overflow-x:auto}
+.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.dim{color:var(--dim);font-size:11.5px;line-height:1.55}.muted{color:var(--muted)}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px}.kv .k{color:var(--muted)}
+.note{border-left:3px solid var(--amber);background:#221C10;padding:8px 10px;border-radius:0 6px 6px 0;font-size:12px;line-height:1.55}
+.prog{height:4px;background:var(--panel2);border-radius:2px;overflow:hidden}.prog>div{height:100%;width:0;background:var(--blue);transition:width .2s}
+.pri{display:inline-block;min-width:1.4em}details.card summary{cursor:pointer}
+@media (prefers-reduced-motion:reduce){.prog>div{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="head"><h1>🧭 오늘의 브리핑</h1><span class="sub" id="basis">불러오는 중...</span><span style="margin-left:auto"></span><button id="run">🔄 브리핑 새로고침</button></div>
+  <div class="prog"><div id="bar"></div></div>
+  <div class="card concl" id="concl"><h2>결론</h2><div class="dim">여섯 탭의 분석 결과를 모으는 중입니다...</div></div>
+  <div class="card"><h2>✅ 오늘 확인할 사항</h2><div id="todo" class="dim">-</div></div>
+  <div class="card"><h2>💼 보유 종목 · 계좌 위험</h2><div id="hold" class="dim">-</div></div>
+  <div class="card"><h2>🌐 시장 환경 <span class="tag">기관 수급</span></h2><div id="env" class="dim">-</div></div>
+  <div class="card"><h2>📡 장기 계좌 후보 <span class="tag">레이더 70종목 · 규칙에 맞는 종목</span></h2><div id="radar" class="dim">-</div></div>
+  <div class="card"><h2>⚡ 고위험 예산 후보 <span class="tag">고위험 100종목</span></h2><div id="risk" class="dim">-</div></div>
+  <div class="card"><h2>🔀 스윙 <span class="tag">BNF · Qullamägi</span></h2><div id="swing" class="dim">-</div></div>
+  <div class="card"><h2>🪙 코인 <span class="tag">BTC · ETH · XRP</span></h2><div id="coin" class="dim">-</div></div>
+  <details class="card"><summary><b>🧪 규칙별 검증 등급</b> <span class="dim">(A·B만 판단에 반영)</span></summary><div id="evid" class="dim" style="margin-top:6px">-</div></details>
+  <details class="card"><summary><b>📶 데이터 상태</b></summary><div id="status" class="dim" style="margin-top:6px">-</div></details>
+  <div class="dim">교육·연구용 규칙 기반 정리이며 투자 권유가 아닙니다. 종목 목록은 "오를 종목"이 아니라 "규칙 조건을 만족한 종목"이고, 목표가는 예측이 아니라 규칙이 정한 매도 기준입니다. 판단 데이터는 GitHub 서버가 매 거래일 장 마감 뒤 계산한 값(전 거래일 종가 기준)입니다. 장중 시세로 다시 보려면 각 탭에서 종목을 조회하세요.</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), isF = Number.isFinite;
+const BASE = 'https://raw.githubusercontent.com/SKSK2023/gex-log/main/data/';
+const ls = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const usd = x => isF(x) ? '$' + x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
+const pct = (x, d = 1) => isF(x) ? (x * 100).toFixed(d) + '%' : '-', sp = (x, d = 1) => isF(x) ? (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + '%' : '-';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN;
+const yUrl = u => { const p = String(ls('if_proxy', 'https://stock-proxy.schoigatech.workers.dev/?url=') || '').trim(); return !p ? u : p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + encodeURIComponent(u); };
+async function getJSON(url, ms = 20000){ const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { cache: 'no-store', signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); } }
+
+/* ---------- 거래소 달력 (기관 수급 탭과 같은 규칙) ---------- */
+const HOL = new Set(['2025-01-01', '2025-01-09', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26', '2025-06-19', '2025-07-04', '2025-09-01', '2025-11-27', '2025-12-25',
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24']);
+const ymd = dt => dt.toISOString().slice(0, 10), D = (y, m, d) => new Date(Date.UTC(y, m, d));
+const isTD = dt => { const w = dt.getUTCDay(); return w !== 0 && w !== 6 && !HOL.has(ymd(dt)); };
+const nyToday = () => { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; }); return D(+p.year, +p.month - 1, +p.day); };
+const lastTD = (y, m) => { let dt = D(y, m + 1, 0); while (!isTD(dt)) dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - 1); return dt; };
+const thirdFri = (y, m) => { let dt = D(y, m, 1); while (dt.getUTCDay() !== 5) dt = D(y, m, dt.getUTCDate() + 1); dt = D(y, m, dt.getUTCDate() + 14); if (!isTD(dt)) dt = D(y, m, dt.getUTCDate() - 1); return dt; };
+function tdBetween(a, b){ let n = 0, dt = D(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate()); while (dt < b){ dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() + 1); if (isTD(dt)) n++; } return n; }
+function calendar(){ const t0 = nyToday(), ev = [];
+  for (let k = 0; k < 4; k++){ const y = t0.getUTCFullYear() + Math.floor((t0.getUTCMonth() + k) / 12), m = (t0.getUTCMonth() + k) % 12, q = m % 3 === 2;
+    ev.push({ dt: thirdFri(y, m), nm: q ? '분기 동시 만기 (트리플 위칭)' : '월간 옵션 만기', big: q });
+    ev.push({ dt: lastTD(y, m), nm: q ? '분기 말' : '월말', big: q }); }
+  for (const y of [t0.getUTCFullYear(), t0.getUTCFullYear() + 1]){ ev.push({ dt: nthFri(y, 5, 4), nm: 'Russell 지수 재구성 (6월, 규칙 추정)', big: true }); if (y >= 2026) ev.push({ dt: y === 2026 ? D(2026, 11, 11) : nthFri(y, 11, 2), nm: y === 2026 ? 'Russell 지수 재구성 (12월, 공식 일정)' : 'Russell 지수 재구성 (12월, 규칙 추정)', big: true }); }
+  // FOMC 금리 결정일 (2026 연준 확정, 2027 연준 잠정) — 수급이 아니라 변동성 일정
+  ['2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-12-08'].forEach(x => { const [yy, mm, dd] = x.split('-').map(Number); ev.push({ dt: D(yy, mm - 1, dd), nm: `FOMC 금리 결정 (14:00 ET${yy > 2026 ? ' · 잠정' : ''})`, big: false }); });
+  return ev.filter(e => e.dt >= t0).sort((a, b) => a.dt - b.dt).map(e => Object.assign(e, { n: tdBetween(t0, e.dt) })); }
+function nthFri(y, m, k){ let dt = D(y, m, 1); while (dt.getUTCDay() !== 5) dt = D(y, m, dt.getUTCDate() + 1); dt = D(y, m, dt.getUTCDate() + 7 * (k - 1)); while (!isTD(dt)) dt = D(y, m, dt.getUTCDate() - 1); return dt; }
+
+const APP_VER = { radar: '2.1 (2026-11-29)', risk: '1.0 (2026-11-30)' };   // 레이더·고위험 탭의 현재 규칙 버전
+function lastMarketSession(){ const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });   // 시세 최신성: 마지막으로 끝난 거래일 (마감 5분 뒤)
+  let dt = D(+p.year, +p.month - 1, +p.day); const mins = +p.hour * 60 + +p.minute, EARLY = ['2025-07-03', '2025-11-28', '2025-12-24', '2026-11-27', '2026-12-24', '2027-11-26'];
+  if (!isTD(dt) || mins < (EARLY.includes(ymd(dt)) ? 780 : 960) + 5) dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - 1);
+  while (!isTD(dt)) dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - 1); return ymd(dt); }
+function lastDoneSession(){ /* GitHub 서버 기록 기준 (마감 약 60분 뒤) */ const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; });
+  let dt = D(+p.year, +p.month - 1, +p.day); const mins = +p.hour * 60 + +p.minute, EARLY = ['2025-07-03', '2025-11-28', '2025-12-24', '2026-11-27', '2026-12-24', '2027-11-26'];
+  if (!isTD(dt) || mins < (EARLY.includes(ymd(dt)) ? 780 : 960) + 60) dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - 1);   // GitHub 기록은 장 마감 약 1시간 뒤
+  while (!isTD(dt)) dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - 1); return ymd(dt); }
+
+/* ---------- 데이터 모으기 ---------- */
+async function monthFiles(kind){   // 이번 달과 지난달 파일을 읽어 가장 최근 날짜의 기록만
+  const t = nyToday(), ym = d => d.toISOString().slice(0, 7), prev = D(t.getUTCFullYear(), t.getUTCMonth() - 1, 1), all = [];
+  for (const m of [ym(t), ym(prev)]){ try { all.push(...await getJSON(`${BASE}signals/${kind}-${m}.json?t=${Date.now()}`)); } catch (e) {} }
+  if (!all.length) return { date: null, recs: [] };
+  const date = all.reduce((a, r) => r.date > a ? r.date : a, ''); return { date, recs: all.filter(r => r.date === date) };
+}
+async function quarterDrift(){   // 분기 누적 SPY vs AGG (Yahoo, 프록시 경유)
+  const get = async s => { const j = await getJSON(yUrl(`https://query1.finance.yahoo.com/v8/finance/chart/${s}?range=6mo&interval=1d`));
+    const r = j.chart.result[0], a = r.indicators.adjclose[0].adjclose, out = []; r.timestamp.forEach((ts, i) => { if (isF(a[i])) out.push({ d: new Date(ts * 1000).toISOString().slice(0, 10), c: a[i] }); }); return out; };
+  const [E0, B0] = await Promise.all([get('SPY'), get('AGG')]), bd = new Set(B0.map(x => x.d)), ed = new Set(E0.map(x => x.d)), E = E0.filter(x => bd.has(x.d)), B = B0.filter(x => ed.has(x.d)), last = E[E.length - 1].d,   /* 두 자산의 공통 거래일만 */ y = +last.slice(0, 4), m = +last.slice(5, 7) - 1, first = ymd(D(y, m - m % 3, 1));
+  const st = [...E].reverse().find(x => x.d < first), sb = B.find(x => x.d === st.d), lb = B[B.length - 1];   /* 같은 시작일·같은 종료일 */
+  const rE = E[E.length - 1].c / st.c - 1, rB = lb.c / sb.c - 1, wE = 0.6 * (1 + rE) / (0.6 * (1 + rE) + 0.4 * (1 + rB));
+  return { rE, rB, drift: wE - 0.6 };
+}
+
+/* ---------- 코인 계산: 🪙 코인 탭과 똑같은 코드 (레이더 2.0 코인판) ---------- */
+const sma = (x, p) => { const o = new Array(x.length).fill(NaN); let s = 0; for (let i = 0; i < x.length; i++){ s += x[i]; if (i >= p) s -= x[i - p]; if (i >= p - 1) o[i] = s / p; } return o; };
+// Supertrend(10, 3): 방향(dir: 1 상승 / -1 하락), 선(line), ATR
+function supertrend(h, l, c, p = 10, m = 3){ const n = c.length, tr = c.map((_, i) => i ? Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])) : h[i] - l[i]);
+  const dir = new Array(n).fill(0), line = new Array(n).fill(NaN), atrA = new Array(n).fill(NaN); let atr = NaN, ub = NaN, lb = NaN, d = 1, s = 0;
+  for (let i = 0; i < n; i++){ if (i < p){ s += tr[i]; if (i === p - 1) atr = s / p; else continue; } else atr = (atr * (p - 1) + tr[i]) / p;
+    const hl = (h[i] + l[i]) / 2, bu = hl + m * atr, bl = hl - m * atr; ub = !isFinite(ub) || bu < ub || c[i - 1] > ub ? bu : ub; lb = !isFinite(lb) || bl > lb || c[i - 1] < lb ? bl : lb;
+    if (d === 1 && c[i] < lb) d = -1; else if (d === -1 && c[i] > ub) d = 1; dir[i] = d; line[i] = d === 1 ? lb : ub; atrA[i] = atr; }
+  return { dir, line, atr: atrA }; }
+function rollVol(c, p){ const o = new Array(c.length).fill(NaN); for (let i = p; i < c.length; i++){ let s = 0, s2 = 0; for (let k = i - p + 1; k <= i; k++){ const r = Math.log(c[k] / c[k - 1]); s += r; s2 += r * r; } const m = s / p; o[i] = Math.sqrt(Math.max(0, (s2 - p * m * m) / (p - 1)) * 365); } return o; }
+/* ---------- 레이더 2.0 (코인용): 주식 레이더 2.0과 같은 구조, 기간만 365일 시장에 맞춤 (미리 고정, 결과 보고 바꾸지 않음) ----------
+   장기 추세 40% = (12-1개월 모멘텀 부호 + 200일선 위·아래) ÷ 2   · 12-1개월 = 365일 전 → 30일 전 (주식은 252·21거래일)
+   중기 추세 40% = Supertrend(10, 3) 상승 +1 / 하락 -1
+   단기 반전 20% = 최근 30일 수익률을 1년 일간 변동성으로 표준화한 z의 반대 방향 (±2σ에서 ±1)
+   매수 = Supertrend 상승 & 점수 ≥ 25 & 경계(±5) 아님 & 장기 추세 상승 / 청산 = Supertrend 하락 또는 장기 추세 하락 */
+const CR2 = { lb: 365, skip: 30, ma: 200, rs: 30, vol: 365, thr: 25 };
+const sgn = x => x > 0 ? 1 : x < 0 ? -1 : 0, clampC = (x, a, b) => Math.max(a, Math.min(b, x));
+function radarCoin(d){
+  const c = d.c, N = c.length, S = sma(c, CR2.ma), st = supertrend(d.h, d.l, c), nan = () => new Array(N).fill(NaN);
+  const score = nan(), lt = nan(), mt = nan(), rev = nan(), z = nan(), mom = nan(), r30 = nan(); let s1 = 0, s2 = 0;
+  for (let i = 1; i < N; i++){ const lr = Math.log(c[i] / c[i - 1]); s1 += lr; s2 += lr * lr;
+    if (i > CR2.vol){ const o = Math.log(c[i - CR2.vol] / c[i - CR2.vol - 1]); s1 -= o; s2 -= o * o; }
+    if (i <= CR2.lb) continue;
+    const m = c[i - CR2.skip] / c[i - CR2.lb] - 1, sd = Math.sqrt(Math.max(s2 / CR2.vol - (s1 / CR2.vol) ** 2, 1e-12));
+    mom[i] = m; lt[i] = (sgn(m) + (isFinite(S[i]) ? sgn(c[i] - S[i]) : 0)) / 2; mt[i] = st.dir[i] || 0;
+    r30[i] = c[i] / c[i - CR2.rs] - 1; z[i] = Math.log(c[i] / c[i - CR2.rs]) / (sd * Math.sqrt(CR2.rs)); rev[i] = clampC(-z[i] / 2, -1, 1);
+    score[i] = Math.round(100 * (0.4 * lt[i] + 0.4 * mt[i] + 0.2 * rev[i])); }
+  return { score, lt, mt, rev, z, mom, r30, st, S };
+}
+function radarCoinPos(R){ const N = R.score.length, pos = new Array(N).fill(0); let p = false, t = CR2.thr;
+  const near = sc => [-60, -t, t, 60].some(e => Math.abs(sc - e) <= 5);
+  for (let i = 0; i < N; i++){ const sc = R.score[i]; if (!isFinite(sc)) continue; const up = R.mt[i] === 1;
+    if (!p && up && sc >= t && !near(sc) && R.lt[i] > 0) p = true; else if (p && (!up || R.lt[i] < 0)) p = false; pos[i] = p ? 1 : 0; }
+  return pos; }
+const coinVerdict = sc => !isFinite(sc) ? ['데이터 부족', '#93A0B4'] : sc >= 60 ? ['강한 매수 구간', '#2FC48D'] : sc >= 25 ? ['매수 구간', '#26A69A'] : sc > -25 ? ['관망 구간', '#F2B33D'] : sc > -60 ? ['매도 구간', '#F0605D'] : ['강한 매도 구간', '#F0605D'];
+// 규칙이 정한 기준가: 상승 추세면 지금 가격 기준(손절 = Supertrend와 2ATR 중 가까운 쪽, 최소 1ATR), 하락이면 Supertrend 위 종가가 확인가
+function coinPlan(d, R){ const i = d.c.length - 1, c = d.c[i], up = R.st.dir[i] === 1, line = R.st.line[i], atr = R.st.atr[i];
+  const entry = up ? c : line, stop = up ? Math.min(Math.max(line, c - 2 * atr), c - atr) : line - 2 * atr, t2 = entry + 2 * (entry - stop);
+  return { up, entry, stop, t2, riskPct: (entry - stop) / entry }; }
+async function coinBrief(){   // Yahoo 2년 일봉 (프록시 경유)
+  const out = [];
+  const yUTC = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  for (const [s, nm] of [['BTC-USD', '비트코인'], ['ETH-USD', '이더리움'], ['XRP-USD', 'XRP']]){ try {   // 한 코인이 실패해도 나머지는 계속
+    const j = await getJSON(yUrl(`https://query1.finance.yahoo.com/v8/finance/chart/${s}?range=2y&interval=1d`)), r = j.chart.result[0], q = r.indicators.quote[0], d = { h: [], l: [], c: [], date: [] };
+    r.timestamp.forEach((ts, i) => { if ([q.high[i], q.low[i], q.close[i]].every(isF) && q.close[i] > 0){ d.h.push(q.high[i]); d.l.push(q.low[i]); d.c.push(q.close[i]); d.date.push(new Date(ts * 1000).toISOString().slice(0, 10)); } });
+    if (d.date[d.date.length - 1] === new Date().toISOString().slice(0, 10)) ['h', 'l', 'c', 'date'].forEach(k => d[k].pop());   // 진행 중인 오늘(UTC) 일봉 제외
+    if (d.c.length < 367) throw new Error('데이터 부족(365일 수익률·200일선에 367일 필요)');
+    const R = radarCoin(d), pos = radarCoinPos(R), n = d.c.length - 1, mom = d.c[n] / d.c[n - 365] - 1;
+    const rules = [isF(R.S[n]) && d.c[n] > R.S[n], mom > 0, R.st.dir[n] === 1, pos[n] === 1];   // 200일선 · 365일 모멘텀 · Supertrend · 레이더 2.0
+    out.push({ nm, px: d.c[n], date: d.date[n], sc: R.score[n], lt: R.lt[n], hold: pos[n] === 1, agree: rules.filter(Boolean).length, plan: coinPlan(d, R), stale: d.date[n] < yUTC }); } catch (e) { out.push({ nm, err: e.message }); } }
+  return out.some(x => !x.err) ? out : null;
+}
+
+/* ---------- 시세 (보유 종목·시장 지표): 1년 일봉, 마지막 봉이 진행 중이면 "장중" 표시 ---------- */
+async function quote(sym){ const j = await getJSON(yUrl(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=1d`), 15000), r = j.chart.result[0], q = r.indicators.quote[0], d = { h: [], l: [], c: [], date: [] };
+  r.timestamp.forEach((ts, i) => { if ([q.high[i], q.low[i], q.close[i]].every(isF) && q.close[i] > 0){ d.h.push(q.high[i]); d.l.push(q.low[i]); d.c.push(q.close[i]); d.date.push(new Date(ts * 1000).toISOString().slice(0, 10)); } });
+  const n = d.c.length - 1; if (n < 30) throw new Error(sym + ' 데이터 부족');
+  const S200 = n >= 199 ? d.c.slice(n - 199).reduce((a, v) => a + v, 0) / 200 : NaN, st = supertrend(d.h, d.l, d.c);
+  return { sym, px: d.c[n], prev: d.c[n - 1], date: d.date[n], live: d.date[n] > lastMarketSession(), s200: S200, stUp: st.dir[n] === 1, stLine: st.line[n], c: d.c }; }
+const SEMI = new Set(['NVDA', 'AMD', 'AVGO', 'TSM', 'MU', 'INTC', 'QCOM', 'ASML', 'AMAT', 'LRCX', 'KLAC', 'MRVL', 'ARM', 'SMCI', 'SOXL', 'SMH', 'SOXX', 'TXN', 'ADI', 'ON', 'MCHP']);
+
+/* ---------- 브리핑 만들기 ---------- */
+const STANCE_ORDER = ['매수 검토 가능', '눌림목 분할 매수 검토', '관망', '보유분 점검 · 비중 축소 검토', '회피 · 보유분 청산 검토'];
+const RCLS = { brk: ['모멘텀 돌파', '#3DD68C'], trd: ['추세 진행', '#26A69A'], reb: ['급락 후 반등 시도', '#4FC3F7'], hot: ['과열 주의', '#F2B33D'], wait: ['관망', '#93A0B4'], down: ['하락 추세', '#F0605D'] };
+let busy = false;
+async function run(){ if (busy) return; busy = true; $('run').disabled = true;
+  try { await runInner(); } catch (e) { $('concl').innerHTML = `<h2>결론</h2><div class="bad">브리핑을 만들지 못했습니다: ${esc(e.message)}. 판단 불가 — 각 탭에서 직접 확인하세요.</div>`; }
+  finally { busy = false; $('run').disabled = false; $('bar').style.width = '100%'; } }
+async function runInner(){ const bar = $('bar'); bar.style.width = '10%';
+  const [R, K, G, SUM, Q, CB] = await Promise.all([monthFiles('radar'), monthFiles('risk'), getJSON(BASE + 'gex_log.json?t=' + Date.now()).catch(() => null),
+    getJSON(BASE + 'signals/summary.json?t=' + Date.now()).catch(() => null), quarterDrift().catch(() => null), coinBrief().catch(() => null)]);
+  bar.style.width = '80%';
+  const today = nyToday(), basisDate = R.date || K.date, expect = lastDoneSession();
+  // 기록이 "마지막으로 끝난 거래일" 것인지, 앱과 같은 규칙 버전인지 확인 (아니면 경고)
+  const EXPN = { radar: 70, risk: 100 }, today0 = ymd(nyToday());
+  const num = v => typeof v === 'number' && isF(v), optPos = v => v == null || (num(v) && v > 0);
+  const badRec = (r, kind) => !r || typeof r.sym !== 'string' || !/^[A-Z0-9.\-]{1,10}$/.test(r.sym) || !r.ver || typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)
+    || (kind === 'radar' ? !(num(r.px) && r.px > 0) || !STANCE_ORDER.includes(r.stance) || !num(r.T) || !optPos(r.entry) || !optPos(r.stop) || !optPos(r.t1) || (num(r.entry) && num(r.stop) && r.stop >= r.entry)
+                         : !(num(r.c) && r.c > 0) || !(r.cls in RCLS) || !optPos(r.entry) || !optPos(r.stop) || !optPos(r.t2) || (num(r.entry) && num(r.stop) && r.stop >= r.entry));
+  const dropBad = (X, kind) => { const n0 = X.recs.length; X.recs = X.recs.filter(r => !badRec(r, kind)); X.badN = n0 - X.recs.length; };   /* 개별 기록을 먼저 걸러냄 */
+  dropBad(R, 'radar'); dropBad(K, 'risk');
+  const why = (X, ver, kind) => !X.recs.length ? (X.badN ? `기록 ${X.badN}건이 모두 형식 오류` : '기록 없음') : X.date > today0 ? `기록 날짜 ${X.date}가 미래 — 기록 오류` : new Set(X.recs.map(r => r.sym)).size !== X.recs.length ? '같은 종목이 중복 기록됨 — 기록 오류' : new Set(X.recs.map(r => r.sym)).size < 0.5 * EXPN[kind] ? `수집 ${X.recs.length}/${EXPN[kind]}종목뿐 — 판단 불가` : X.recs.some(r => r.ver !== ver) ? `서버 규칙 버전이 앱(${ver})과 다름 — GitHub rules 파일 갱신 필요` : X.date < expect ? `기록 ${X.date} — 마지막 거래일 ${expect} 기록 아직 없음` : '';
+  const badR = why(R, APP_VER.radar, 'radar'), badK = why(K, APP_VER.risk, 'risk'), partR = !badR && R.recs.length < 0.9 * EXPN.radar ? R.recs.length : 0, partK = !badK && K.recs.length < 0.9 * EXPN.risk ? K.recs.length : 0;   // 50~90%: 부분 수집 경고
+  // 버전은 맞는데 날짜만 지난 기록은 "참고용"으로 보여 줌 (판단·수량·결론에는 쓰지 않음)
+  R.ref = badR && R.recs.length && !/버전|오류|판단 불가/.test(badR) ? R.recs.slice() : null; K.ref = badK && K.recs.length && !/버전|오류|판단 불가/.test(badK) ? K.recs.slice() : null;
+  $('basis').innerHTML = `레이더 기록 <b>${R.date || '-'}</b>${badR ? ` <span class="warn">(${esc(badR)} → 판단에서 제외)</span>` : ''} · 고위험 기록 <b>${K.date || '-'}</b>${badK ? ` <span class="warn">(${esc(badK)} → 판단에서 제외)</span>` : ''} · 생성 ${new Date().toLocaleTimeString('ko-KR', { hour12: false })}`;
+  if (badR) R.recs = []; if (badK) K.recs = [];   // 유효하지 않은 기록으로 후보·수량·결론을 만들지 않음
+
+  /* 1) 시장 환경 → 위험 단계 → 금액 배율 */
+  const ev = calendar(), soon = ev.filter(e => e.n <= 5); let risk = 0; const envL = [];
+  soon.forEach(e => { risk = Math.max(risk, e.big && e.n <= 2 ? 2 : 1); envL.push(['📅', `<b>${e.n === 0 ? '오늘' : 'D-' + e.n} ${e.nm}</b> (${ymd(e.dt)})${e.big ? ' — 장 마감 무렵 거래량 급증 가능, 종가 주문 주의' : ''}`]); });
+  if (!soon.length) envL.push(['📅', `5거래일 안에 특별한 일정 없음 · 다음: ${ev[0].nm} (${ymd(ev[0].dt)}, D-${ev[0].n})`]);
+  let gTxt = '<span class="warn">감마 기록을 불러오지 못함 — 변동 판단에서 제외</span>', gOK = false;
+  if (Array.isArray(G) && G.length){ const g = G.filter(r => r.sym === 'SPY' && isF(r.net30) && isF(r.S0) && /^\d{4}-\d{2}-\d{2}$/.test(r.date || '')).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+    const age = g ? Math.round((today - new Date(g.date + 'T00:00:00Z')) / 864e5) : Infinity;
+    if (g && age < 0) gTxt = `<span class="warn">감마 기록 날짜(${g.date})가 미래 — 기록 오류로 제외</span>`;
+    else if (g && age > 4) gTxt = `<span class="warn">감마 기록이 ${age}일 전(${g.date}) 것이라 변동 판단에서 제외</span>`;
+    if (g && age >= 0 && age <= 4 && g.S0 > 0){ gOK = true; const dz = isF(g.zero30) ? (g.S0 - g.zero30) / g.S0 : NaN, neg = g.net30 < 0, near = isF(dz) && Math.abs(dz) <= 0.01;
+      if (neg) risk = 2; else if (near) risk = Math.max(risk, 1);
+      gTxt = `SPY ${neg ? '<b class="bad">마이너스 감마</b> (변동 확대 경향)' : near ? `플러스 감마지만 <b class="warn">전환점 ${g.zero30}에서 ${Math.abs(dz * 100).toFixed(1)}%</b>` : '<b class="good">플러스 감마</b> (변동 억제 경향)'} · ${g.date}${g.intraday ? ' 장중' : ''} 기록`;
+      const gv = ls('if_gVal', null); if (gv && gv.enough && gv.sym === 'SPY') gTxt += gv.pass ? ' · 기록 검증: <span class="good">효과 확인됨</span>' : ' · 기록 검증: <span class="bad">효과 뚜렷하지 않음</span>'; } }
+  envL.push(['🛡️', gTxt]);
+  if (!gOK) risk = Math.max(risk, 1);   // 감마를 모르면 "낮음"으로 단정하지 않고 보통 이상으로
+  const qv0 = ls('if_qVal', null), qv = qv0 && qv0.bsym === 'AGG' ? qv0 : null;   // AGG 기준 검증일 때만
+  envL.push(['⚖️', Q ? `분기 누적 SPY ${sp(Q.rE)} · AGG ${sp(Q.rB)} → 60/40 이탈 ${(Q.drift * 100).toFixed(1)}%p${Math.abs(Q.drift) >= 0.01 ? ` (분기 말 ${Q.drift > 0 ? '주식 매도' : '주식 매수'} 쪽 압력 가능)` : ''}${qv ? (qv.q ? ' · 10년 검증: <span class="good">효과 있음</span>' : ' · 10년 검증: <span class="bad">뚜렷한 효과 없음 → 판단에 쓰지 않음</span>') : ''}` : '분기 수익률을 불러오지 못했습니다']);
+  const LV = [['낮음', 'var(--green)', 1], [gOK ? '보통' : '보통 (감마 확인 불가)', 'var(--amber)', 0.75], ['높음', 'var(--red)', 0.5]][risk], mult = 1;   // 검증 등급 D → 금액을 바꾸지 않음
+  // 시장 추세·변동성 참고 지표 (판단에 쓰지 않음)
+  const [SPYq, VIXq] = await Promise.all([quote('SPY').catch(() => null), quote('^VIX').catch(() => null)]);
+  envL.push(['📈', SPYq ? `SPY ${usd(SPYq.px)} · 200일선 ${isF(SPYq.s200) ? (SPYq.px > SPYq.s200 ? '위' : '<b class="warn">아래</b>') + ` (${sp(SPYq.px / SPYq.s200 - 1, 1)})` : '-'} · Supertrend ${SPYq.stUp ? '상승' : '<b class="warn">하락</b>'}${SPYq.live ? ' <span class="dim">(장중 값)</span>' : ''}${SPYq.date < lastMarketSession() ? ` <b class="warn">(오래된 값 ${SPYq.date})</b>` : ''}` : 'SPY 시세를 불러오지 못함']);
+  envL.push(['🌡️', VIXq ? `VIX ${VIXq.px.toFixed(1)}${VIXq.date < lastMarketSession() ? ` <b class="warn">(오래된 값 ${VIXq.date})</b>` : ''} (20일 전 ${VIXq.c[Math.max(0, VIXq.c.length - 21)].toFixed(1)})${VIXq.px >= 25 ? ' — <b class="warn">옵션 시장이 큰 변동을 예상</b>' : ''}` : 'VIX를 불러오지 못함']);
+  const brR = R.recs.length ? R.recs : R.ref || [], brCov = brR.length / 70; if (brR.length && brCov < 0.7) envL.push(['📊', `<span class="dim">레이더 기록이 ${brR.length}/70종목뿐이라 시장 폭은 계산하지 않음</span>`]); else if (brR.length) envL.push(['📊', (brCov < 0.9 ? `<b class="warn">(${brR.length}/70종목 · 불완전)</b> ` : '') + `레이더 70종목 중 장기 추세 상승 ${pct(brR.filter(r => r.lt > 0).length / brR.length, 0)} · 중기(Supertrend) 상승 ${pct(brR.filter(r => r.mt > 0).length / brR.length, 0)} <span class="dim">(시장 폭 참고${R.recs.length ? '' : ' · 최신 기록 아님'})</span>`]);
+  $('env').innerHTML = `<div style="margin-bottom:6px">변동 주의 단계 <span class="chip" style="background:${LV[1]}">${LV[0]}</span> <span class="tag">검증 등급 D — 참고만, 매수 금액은 바꾸지 않음</span></div>
+    <div class="tline">${envL.map(([i, t]) => `<span class="ic">${i}</span><span>${t}</span>`).join('')}</div>
+    <div class="dim" style="margin-top:4px">일정·감마·분기 이탈·추세·VIX는 시장 상태를 설명하는 참고 정보입니다. 이 조합이 이후 손실이나 변동성을 줄였다는 검증을 통과하기 전에는(등급 A·B) 매수 금액을 자동으로 줄이지 않습니다.</div>`;
+
+  /* 2) 레이더 후보: 매수 검토·눌림목 중 위험:보상 1.5 이상 — 순서는 의견 → 종합 점수 → 보상/위험 (미리 고정) */
+  const sz = ls('gemai_sizing', {}), acct = parseFloat(sz.acct), rpRaw = parseFloat(sz.rp), rp = (isF(rpRaw) ? Math.max(0, rpRaw) : 1) / 100;   // 빈칸만 기본 1%, 0%는 0
+  const cand = R.recs.filter(r => (r.stance === STANCE_ORDER[0] || r.stance === STANCE_ORDER[1]) && r.entry > r.stop && r.t1 > r.entry)
+    .map(r => Object.assign({}, r, { rr: (r.t1 - r.entry) / (r.entry - r.stop) }))
+    .sort((a, b) => STANCE_ORDER.indexOf(a.stance) - STANCE_ORDER.indexOf(b.stance) || b.T - a.T);
+  const cnt = {}; R.recs.forEach(r => { cnt[r.stance] = (cnt[r.stance] || 0) + 1; });
+  const SZ = ls('gemai_sizing', {}) || {}, mpIn = parseFloat(SZ.mp), CAP = isF(mpIn) ? Math.max(0, Math.min(100, mpIn)) / 100 : 0.25;   // 한 종목 최대 비중 25% (손절이 가까우면 위험 기준 수량이 지나치게 커지는 것을 막음)
+  const qty = r => isF(acct) && acct > 0 ? Math.min(Math.floor(acct * rp * mult / (r.entry - r.stop)), Math.floor(acct * CAP * mult / r.entry)) : NaN;
+  const topR = cand.slice(0, 10), bsG = ls('gemai_batchSum', null), radarB = false;   // 매입 구간·손절·목표 전략은 따로 검증된 적이 없음(등급 D) → 판단용 수량 계산 안 함. 레이더 2.0 보유·현금 백테스트(bsG)는 다른 전략이라 근거가 되지 않음
+  // 현금 한도 안에서 순서대로 배정: 계좌 − 이미 보유한 종목(레이더 기록에 가격이 있는 것) 평가액에서 차례로
+  const holdQty = String(ls('gemai_hold', '') || '').toUpperCase().split(/[,\n;]+/).map(x => x.trim().split(/\s+/)).filter(p => p[0] && parseFloat(p[1]) > 0);
+  const pxOf = new Map(R.recs.map(r => [r.sym, r.px])), holdVal = holdQty.reduce((a, p) => a + (isF(pxOf.get(p[0])) ? pxOf.get(p[0]) * parseFloat(p[1]) : 0), 0);
+  let avail = isF(acct) ? Math.max(0, acct - holdVal) : NaN; const alloc = new Map();
+  topR.forEach(r => { const q = qty(r); if (!isF(q) || !isF(avail)) return; const a = Math.max(0, Math.min(q, Math.floor(avail / (r.entry * 1.001)))); alloc.set(r.sym, a); avail -= a * r.entry * 1.001; });
+  $('radar').innerHTML = !R.recs.length ? `<span class="bad">판단 불가 — ${esc(badR || '레이더 기록 없음')} (후보가 없다는 뜻이 아님).</span>` : `
+    <div class="dim" style="margin-bottom:6px">${R.recs.length}종목 중: ${STANCE_ORDER.map(s => `${s} ${cnt[s] || 0}`).join(' · ')} → 매수 검토·눌림목 <b>${cand.length}개</b> (순서: 의견 → 종합 점수)${cand.length > 10 ? ' 중 상위 10개' : ''}</div>
+    ${topR.length ? `<div class="scroll"><table><tr><th>종목</th><th>종가</th><th>매입 기준</th><th>손절</th><th>1차 목표</th><th>위험:보상</th>${radarB ? '<th>수량</th>' : ''}</tr>
+    ${topR.map(r => { const q = qty(r); return `<tr><td><b>${esc(r.sym)}</b><small style="color:${r.stance === STANCE_ORDER[0] ? 'var(--green)' : 'var(--teal)'}">${r.stance}</small></td><td>${usd(r.px)}</td>
+      <td>${r.mode === 'pullback' ? `<b>${usd(r.entry)}</b> 부근<small>매입 구간 가운데 (${sp(r.entry / r.px - 1)})</small>` : `종가 <b>${usd(r.entry)}</b> 위<small>추세 확인 뒤 (${sp(r.entry / r.px - 1)})</small>`}</td>
+      <td class="bad">${usd(r.stop)}<small>${sp(r.stop / r.entry - 1)}</small></td><td class="good">${usd(r.t1)}<small>${sp(r.t1 / r.entry - 1)}</small></td><td>1 : ${r.rr.toFixed(1)}<small>목표가 계산 방식상 최소 1.5</small></td>
+      ${!radarB ? '' : `<td>${isF(q) ? `${q}주 · 배정 ${alloc.get(r.sym) ?? '-'}주<small>배정 ${usd((alloc.get(r.sym) || 0) * r.entry)}</small>` : '<small>레이더 탭에 계좌 금액 입력 시</small>'}</td>`}</tr>`; }).join('')}</table></div>
+    ${radarB ? '' : '<div class="warn">이 후보들의 매입 구간·손절·목표 전략은 따로 검증된 적이 없어(등급 D) 관찰용으로만 보여 주고 수량은 계산하지 않습니다. 직접 사려면 레이더 탭의 수량 계산기로 위험을 먼저 확인하세요.</div>'}
+    <div class="dim">수량 = 계좌 ${isF(acct) ? usd(acct) : '-'} × 1회 허용 손실 ${(rp * 100).toFixed(1)}% × 시장 배율 ${Math.round(mult * 100)}% ÷ (매입 기준 − 손절), 단 한 종목은 계좌의 ${Math.round(CAP * 100)}% × 시장 배율 이하. 앞의 숫자는 그 종목만 산다고 할 때의 최대 수량이고, <b>"배정"</b>은 계좌에서 기존 보유 평가액(${isF(acct) ? usd(holdVal) : '-'}, 가격을 아는 종목만)을 빼고 위 순서대로 현금 한도 안에서 나눈 수량(거래비용 0.1% 가정)입니다. 동시에 다 살 수 있는 계획은 "배정" 쪽입니다. 레이더 탭의 변동성 기준 수량 제한은 반영하지 않았으니 매수 전 그 탭에서 확인하세요.</div>`
+    : '<div class="note">오늘은 규칙 조건을 만족한 장기 후보가 없습니다. 규칙상 "아무것도 하지 않음"도 결론입니다.</div>'}`;
+
+  /* 3) 고위험 후보: 모멘텀 돌파·추세 진행 — 순서는 판정 → 60일 수익률 (미리 고정) */
+  const hc = ls('hr_cfg', {}), hlog = ls('hr_log', []), budget = isF(parseFloat(hc.budget)) ? Math.max(0, parseFloat(hc.budget)) : 400, maxPct = (isF(parseFloat(hc.maxPct)) ? Math.max(0, Math.min(100, parseFloat(hc.maxPct))) : 25) / 100;   // 0은 "투자 안 함"으로 존중, 빈칸만 기본값
+  let cash = budget; hlog.forEach(e => { cash -= (e.in || 0) + (e.cost || 0); if (isF(e.out)) cash += e.out; });
+  const kc = K.recs.filter(r => r.cls === 'brk' || r.cls === 'trd').sort((a, b) => (a.cls === 'brk' ? 0 : 1) - (b.cls === 'brk' ? 0 : 1) || (b.r60 || 0) - (a.r60 || 0)), topK = kc.slice(0, 10);
+  const kcnt = {}; K.recs.forEach(r => { kcnt[r.cls] = (kcnt[r.cls] || 0) + 1; }); const stake = Math.max(0, cash * maxPct * mult);
+  $('risk').innerHTML = !K.recs.length ? `<span class="bad">판단 불가 — ${esc(badK || '고위험 기록 없음')}.</span>` : `
+    <div class="dim" style="margin-bottom:6px">${K.recs.length}종목 중: ${Object.keys(RCLS).map(k => `${RCLS[k][0]} ${kcnt[k] || 0}`).join(' · ')} · 고위험 현금 ${usd(cash)} → 1회 투입 한도 <b>${usd(stake)}</b> (잔고의 ${Math.round(maxPct * 100)}% × 시장 배율)</div>
+    ${topK.length ? `<div class="scroll"><table><tr><th>종목</th><th>종가</th><th>진입</th><th>손절</th><th>2R 목표</th><th>60일</th><th>손절 시 손실</th></tr>
+    ${topK.map(r => `<tr><td><b>${esc(r.sym)}</b><small style="color:${RCLS[r.cls][1]}">${RCLS[r.cls][0]}</small></td><td>${usd(r.c)}</td><td>${r.up ? usd(r.entry) + '<small>마지막 확정 종가 부근</small>' : `종가 ${usd(r.entry)} 위`}</td>
+      <td class="bad">${usd(r.stop)}<small>${sp(r.stop / r.entry - 1)}</small></td><td class="good">${usd(r.t2)}<small>${sp(r.t2 / r.entry - 1)}</small></td><td>${sp(r.r60, 0)}</td><td>${usd(stake * (1 - r.stop / r.entry))}</td></tr>`).join('')}</table></div>
+    <div class="dim">2R 목표에 손절보다 먼저 닿을 확률은 평균 추세가 없다면 약 33%입니다. 과열 주의 ${kcnt.hot || 0}종목은 추격하지 않는 쪽이 규칙입니다.</div>`
+    : '<div class="note">오늘은 모멘텀 돌파·추세 진행 판정 종목이 없습니다.</div>'}`;
+
+  const refList = (X, kind) => X.ref ? `<div style="margin-top:6px"><span class="tag">참고용 · ${X.date} 기록 (최신 아님 · 판단에 쓰지 않음)</span> ${kind === 'radar' ? X.ref.filter(r => r.stance === STANCE_ORDER[0] || r.stance === STANCE_ORDER[1]).sort((a, b) => b.T - a.T).slice(0, 6).map(r => `<b>${esc(r.sym)}</b> ${esc(r.stance)}`).join(' · ') : X.ref.filter(r => r.cls === 'brk' || r.cls === 'trd').slice(0, 8).map(r => esc(r.sym)).join(' · ')}</div>` : '';
+  if (!R.recs.length) $('radar').innerHTML += refList(R, 'radar'); if (!K.recs.length) $('risk').innerHTML += refList(K, 'risk');
+  /* 3-2) 코인 */
+  const CV = ls('coin_val', null);
+  $('coin').innerHTML = !CB ? '<span class="bad">코인 데이터를 불러오지 못했습니다.</span>' : `<div class="scroll"><table><tr><th>코인</th><th>가격</th><th>장기 추세</th><th>Supertrend</th><th>추세 전환까지</th></tr>
+    ${CB.map(x => x.err ? `<tr><td><b>${x.nm}</b></td><td colspan="4" class="bad">조회 실패 — 판단 불가</td></tr>` : `<tr><td><b>${x.nm}</b><small>${x.date} UTC 확정${x.stale ? ' · <b class="warn">오래됨</b>' : ''}</small></td><td>${usd(x.px)}</td><td>${x.lt > 0 ? '<b class="good">상승</b>' : x.lt < 0 ? '<b class="bad">하락</b>' : '중립'}</td><td>${x.plan.up ? '<b class="good">상승</b>' : '<b class="bad">하락</b>'}</td>
+      <td>${x.plan.up ? '이미 상승 추세' : `종가 ${usd(x.plan.entry)} 위 <small>${sp(x.plan.entry / x.px - 1)}</small>`}</td></tr>`).join('')}</table></div>
+    <div class="dim">장기 추세(200일선·365일 수익률)와 Supertrend는 둘 다 가격 추세라 정보가 겹칩니다 — 여러 규칙이 같은 방향이라고 해서 근거가 그만큼 강한 것은 아닙니다. 검증 등급: ${CV ? `Supertrend는 ${CV.m}개 코인 중 ${CV.rules.st.cal}개에서 수익÷낙폭이 보유보다 나았고, 2018년 이후로는 ${CV.rules.st.recent}개 (${CV.date} 실행) → 등급 C(참고)` : '코인 탭 검증 미실행 → D'}. 확률·과거 유사 상황은 🪙 코인 탭에 있습니다.</div>`;
+
+  /* 4) 보유 종목 · 계좌 위험: 레이더 [위험 관리]의 장기 보유("티커 수량 [평균단가]"), 스윙 보유 추적, 고위험 일지의 진행 중 기록을 시세로 직접 확인 */
+  const holdP = String(ls('gemai_hold', '') || '').toUpperCase().split(/[,\n;]+/).map(x => x.trim().split(/\s+/)).filter(p => p[0] && parseFloat(p[1]) > 0).map(p => ({ sym: p[0], qty: parseFloat(p[1]), cost: parseFloat(p[2]), stop: parseFloat(p[3]) }));
+  const hold = holdP.map(h => h.sym), SWP = ls('swing_pos', []), HRL = (ls('hr_log', []) || []).filter(e => !isF(e.out) && e.px > 0 && /^[A-Z.\-]{1,6}$/.test(String(e.sym || '').trim().toUpperCase()));
+  const syms = [...new Set([...hold, ...SWP.map(P => P.sym), ...HRL.map(e => e.sym.trim().toUpperCase())])], QT = {};
+  const QOLD = {}; await Promise.all(syms.map(async x => { try { const q = await quote(x); if (q && q.date < lastMarketSession()){ QOLD[x] = q; QT[x] = null; } else QT[x] = q; } catch (e) { QT[x] = null; } }));   // 마지막 거래일보다 오래된 시세는 위험 판단에 쓰지 않음(판단 불가)
+  const byS = new Map(R.recs.map(r => [r.sym, r])); const holdAlerts = [], holdUnknown = [], stopHits = [];
+  const rowsH = holdP.map(h => { const q = QT[h.sym], r = byS.get(h.sym); if (!q){ holdUnknown.push(h.sym); const o = QOLD[h.sym]; return `<tr><td><b>${esc(h.sym)}</b></td><td colspan="5" class="bad">${o ? `시세 오래됨 — 마지막 ${usd(o.px)} (${o.date}) · 위험 판단 불가` : '시세 조회 실패 — 위험 판단 불가'}</td></tr>`; }
+    const val = q.px * h.qty, pl = isF(h.cost) && h.cost > 0 ? q.px / h.cost - 1 : NaN, ltUp = isF(q.s200) ? q.px > q.s200 : null, weak = ltUp === false && !q.stUp; if (weak) holdAlerts.push(h.sym);
+    const stopHit = isF(h.stop) && h.stop > 0 && q.px <= h.stop; if (stopHit) stopHits.push(`장기 ${h.sym} (${q.live ? '장중' : '종가'} ${usd(q.px)} ≤ 손절 기준 ${usd(h.stop)})`);
+    return `<tr><td><b>${esc(h.sym)}</b><small>${h.qty}주${isF(h.cost) ? ` @ ${usd(h.cost)}` : ''}</small></td><td>${usd(q.px)}<small>${sp(q.px / q.prev - 1, 1)}${q.live ? ' 장중' : ''}</small></td><td>${usd(val)}${isF(pl) ? `<small class="${pl >= 0 ? 'good' : 'bad'}">${sp(pl, 1)}</small>` : ''}</td>
+      <td>${ltUp === null ? '-' : ltUp ? '<span class="good">200일선 위</span>' : '<span class="bad">200일선 아래</span>'}<small>${q.stUp ? 'Supertrend 상승' : `<span class="warn">Supertrend 하락 (${usd(q.stLine)} 위로 회복 필요)</span>`}</small></td><td>${r ? esc(r.stance) : '<span class="dim">레이더 기록 없음</span>'}${isF(h.stop) && h.stop > 0 ? `<small class="${stopHit ? 'bad' : ''}">손절 기준 ${usd(h.stop)} (${sp(h.stop / q.px - 1, 1)})${stopHit ? ' — 아래' : ''}</small>` : ''}</td></tr>`; });
+  const ltVal = holdP.reduce((a, h) => a + (QT[h.sym] ? QT[h.sym].px * h.qty : 0), 0);
+  const oldTxt = x => QOLD[x] ? `시세 오래됨 — 마지막 ${usd(QOLD[x].px)} (${QOLD[x].date}) · 위험 판단 불가` : '시세 조회 실패 — 위험 판단 불가';
+  const swRows = SWP.map(P => { const q = QT[P.sym]; if (!q){ if (!holdUnknown.includes(P.sym)) holdUnknown.push(P.sym); return `<tr><td>${esc(P.sym)}</td><td colspan="3" class="bad">${oldTxt(P.sym)}</td></tr>`; } const hit = q.px <= P.stop; if (hit) stopHits.push(`스윙 ${P.sym}`); return `<tr><td><b>${esc(P.sym)}</b><small>스윙 ${esc(P.s)}</small></td><td>${usd(q.px)}</td><td class="${hit ? 'bad' : ''}">손절 ${usd(P.stop)}${hit ? ' — <b>손절가 아래</b>' : ` <small>${sp(P.stop / q.px - 1, 1)}</small>`}</td><td>${sp(q.px / P.entry - 1, 1)}</td></tr>`; });
+  const hrRows = HRL.map(e => { const x = e.sym.trim().toUpperCase(), q = QT[x]; if (!q){ if (!holdUnknown.includes(x)) holdUnknown.push(x); return `<tr><td>${esc(x)}<small>고위험 일지</small></td><td colspan="3" class="bad">${oldTxt(x)}</td></tr>`; } const hit = e.stopPx > 0 && q.px <= e.stopPx; if (hit) stopHits.push(`고위험 ${x}`); return `<tr><td><b>${esc(x)}</b><small>고위험 일지</small></td><td>${usd(q.px)}</td><td class="${hit ? 'bad' : ''}">${e.stopPx > 0 ? `손절 ${usd(e.stopPx)}${hit ? ' — <b>손절가 아래</b>' : ''}` : '<span class="warn">손절가 미입력</span>'}</td><td>${sp(q.px / e.px - 1, 1)}</td></tr>`; });
+  const swVal = SWP.reduce((a, P) => a + (QT[P.sym] ? QT[P.sym].px * P.sh : 0), 0), hrVal = HRL.reduce((a, e) => { const q = QT[e.sym.trim().toUpperCase()]; return a + (q ? e.in * q.px / e.px : 0); }, 0), totV = ltVal + swVal + hrVal;   // 시세가 없으면 모든 계좌에서 0(미확인)으로 통일
+  const semiV = holdP.filter(h => SEMI.has(h.sym)).reduce((a, h) => a + (QT[h.sym] ? QT[h.sym].px * h.qty : 0), 0) + SWP.filter(P => SEMI.has(P.sym)).reduce((a, P) => a + (QT[P.sym] ? QT[P.sym].px * P.sh : 0), 0) + HRL.filter(e => SEMI.has(e.sym.trim().toUpperCase())).reduce((a, e) => { const q = QT[e.sym.trim().toUpperCase()]; return a + (q ? e.in * q.px / e.px : 0); }, 0);   // 현재 평가액 기준
+  const dup = syms.filter(x => [hold.includes(x), SWP.some(P => P.sym === x), HRL.some(e => e.sym.trim().toUpperCase() === x)].filter(Boolean).length > 1);
+  // 열린 위험 = 지금 가격에서 손절가까지 내려갈 때의 손실 합 (손절가가 매수가 위로 올라가 이익이 확보된 경우는 0으로 보고 따로 표시)
+  let lockedGain = 0; const riskFrom = (val, px, stop, basis) => { if (!(stop > 0) || !(px > 0)) return 0; if (isF(basis) && stop > basis) lockedGain += val * (stop - basis) / px; return Math.max(0, val * (1 - stop / px)); };
+  const noStop = holdP.filter(h => !(h.stop > 0) && QT[h.sym]).length + SWP.filter(P => !(P.stop > 0) && QT[P.sym]).length + HRL.filter(e => !(e.stopPx > 0) && QT[e.sym.trim().toUpperCase()]).length;
+  const openRisk = holdP.reduce((a, h) => { const q = QT[h.sym]; return a + (q ? riskFrom(q.px * h.qty, q.px, h.stop, h.cost) : 0); }, 0)
+    + SWP.reduce((a, P) => { const q = QT[P.sym]; return a + (q ? riskFrom(q.px * P.sh, q.px, P.stop, P.entry) : 0); }, 0)
+    + HRL.reduce((a, e) => { const q = QT[e.sym.trim().toUpperCase()]; return a + (q ? riskFrom(e.in * q.px / e.px, q.px, e.stopPx, e.px) : 0); }, 0);
+  $('hold').innerHTML = !syms.length ? '레이더 탭 [위험 관리]에 "티커 수량 [평균단가] [손절가]"(예: ABBV 1.46 287.04 276.82), 스윙 탭 보유 추적, 고위험 일지(매수가 입력)에 넣으면 여기서 함께 점검합니다.' : `
+    <div class="${holdUnknown.length ? 'bad' : 'dim'}" style="font-weight:700">보유 ${syms.length}종목 중 시세 확인 ${syms.filter(x => QT[x]).length}개${holdUnknown.length ? ' — 미확인이 있어 전체 위험 판단 불가' : ''}</div>
+    ${rowsH.length ? `<div class="scroll"><table><tr><th>장기 보유</th><th>현재가</th><th>평가액</th><th>추세 (장기 · 중기)</th><th>레이더 의견</th></tr>${rowsH.join('')}</table></div>` : ''}
+    ${swRows.length + hrRows.filter(Boolean).length ? `<div class="scroll"><table><tr><th>스윙·고위험</th><th>현재가</th><th>손절</th><th>매수가 대비</th></tr>${swRows.join('')}${hrRows.join('')}</table></div>` : ''}
+    <div class="kv" style="margin-top:6px"><span class="k">계좌별 평가액</span><span>장기 ${usd(ltVal)} · 스윙 ${usd(swVal)} · 고위험 ${usd(hrVal)} → 합계 ${usd(totV)}${holdUnknown.length ? ' <b class="bad">(일부 시세 없음 — 불완전)</b>' : ''}</span>
+      <span class="k">반도체 노출</span><span>${holdUnknown.length ? `<b class="warn">판단 불가</b> <span class="dim">(시세 미확인 ${holdUnknown.length}종목 · 확인된 부분만 ${totV > 0 ? pct(semiV / totV, 0) : '-'})</span>` : `${totV > 0 ? pct(semiV / totV, 0) : '-'} <span class="dim">(계좌가 달라도 같은 업종이면 함께 움직임)</span>`}</span>
+      ${dup.length ? `<span class="k">여러 계좌에 같은 종목</span><span class="warn">${dup.map(esc).join(', ')}</span>` : ''}
+      <span class="k">열린 위험</span><span>${usd(openRisk)}${holdUnknown.length ? ` <b class="warn">(확인된 종목만 · 미확인 ${holdUnknown.length}종목 제외)</b>` : ''} <span class="dim">(지금 가격에서 모든 손절가에 닿을 때 손실 합${noStop ? ` · <b class="warn">손절가 없는 ${noStop}종목은 위험 미확인</b>(0이 아님)` : ''}${stopHits.length ? ` · 이미 손절가 아래 ${stopHits.length}종목은 위 경고 참고` : ''}${lockedGain > 0 ? ` · 손절가가 매수가 위인 종목은 손절가 체결을 가정하면 +${usd(lockedGain)} (갭 하락 시 보장 안 됨)` : ''})</span></span></div>
+    <div class="dim">장기 보유에 손절가를 넣으려면 레이더 [위험 관리]에 "티커 수량 평균단가 손절가" 순서로 적으세요(예: ABBV 1.46 287.04 276.82). 손절 기준이 "종가" 규칙이면 장중 경고는 참고만 하세요. 시세는 Yahoo 일봉(장중이면 진행 중 값)이고, 추세 판정(200일선·Supertrend)은 참고 정보입니다. 현금·코인 보유는 앱에 입력란이 없어 합계에서 빠집니다.</div>`;
+
+  /* 4-2) 스윙 */
+  const SG = ls('swing_gate', null), SL = ls('swing_last', null), GL = { PASS: '🟢 통과', WATCH: '🟡 표본 부족', FAIL: '🔴 불통과' }, SN = { A: 'BNF 이격 반등', B: 'BNF 업종 후발주', BO: 'Qullamägi 돌파', EP: 'EP 갭 상승', A2: 'BNF 이격 반등 v2' };
+  $('swing').innerHTML = `<div class="kv"><span class="k">전략 검증 관문</span><span>${SG ? Object.entries(SG.G).map(([k, v]) => `${SN[k] || k} ${GL[v.g] || v.g}`).join(' · ') + ` <small class="dim">(${SG.at} · ${SG.per === '10y' ? '10년' : '5년'})</small>` : '스윙 탭 "전체 검증" 미실행'}</span>
+    <span class="k">마지막 스캔</span><span>${SL ? `${SL.date} 종가 · 국면 ${({ BNF: '투매', N: '중립', Q: '상승' })[SL.reg] || SL.reg} · 국면 허용 후보 ${SL.picks.length}개${SL.picks.length ? ': ' + SL.picks.slice(0, 6).map(p => `<b>${esc(p.sym)}</b>(${SN[p.s] || p.s})`).join(', ') : ''}` : '스윙 탭에서 "오늘 후보만 스캔"을 한 번 누르세요'}</span>
+    <span class="k">보유 추적</span><span>${SWP.length ? `${SWP.length}개 — 위 보유 표 참고` : '없음'}</span></div>
+    <div class="dim">${SG && Object.values(SG.G).some(v => v.g === 'PASS') ? '검증 통과 전략의 후보만 매매 검토 대상입니다.' : '검증을 통과한 스윙 전략이 없어, 후보는 <b>실험적 관찰용</b>입니다(과거 검증: 합친 전략 연 1~2% vs SPY 12~17%).'} 후보는 스캔한 날 기준이라 오래됐을 수 있습니다.</div>`;
+  /* 5) 근거 */
+  const bs = ls('gemai_batchSum', null), srv = SUM && SUM.radar ? SUM.radar[APP_VER.radar] || null : null, sc = srv && srv.groups['전체'] ? srv.groups['전체'].scored : 0;
+  const g0 = srv && srv.groups[STANCE_ORDER[0]], gAll = srv && srv.groups['전체'];
+  // 등급: A 실전(표본 밖) 기록 통과 · B 미리 정한 과거 검증 기준 통과 · C 일부 긍정(참고) · D 검증 전·표본 부족(관찰) · F 미리 정한 기준 불통과(판단 제외 — 효과가 0이라는 증명은 아님)
+  const hv = ls('hr_val', null), GV = ls('if_gVal', null), gd = [];
+  gd.push(['시장 변동 주의 단계 (일정·감마·분기)', 'D', '이 조합의 효과는 검증한 적 없음', '참고만 (금액 조절 안 함)']);
+  gd.push(['레이더 2.0 — 위험 대비 효율', bs && bs.m ? (bs.wCal >= 0.75 * bs.m ? 'B' : 'F') : 'D', bs && bs.m ? `보유보다 효율이 나은 자산 ${bs.wCal}/${bs.m} (기준 ${Math.ceil(0.75 * bs.m)}개 이상)` : '레이더 [6단계] 미실행', bs && bs.m && bs.wCal >= 0.75 * bs.m ? '제한적 활용' : '매수 신호로 쓰지 않음']);
+  gd.push(['레이더 2.0 — 낙폭 감소', bs && bs.m ? (bs.wDD >= 0.75 * bs.m ? 'C' : 'F') : 'D', bs && bs.m ? `낙폭을 줄인 자산 ${bs.wDD}/${bs.m}` : '미실행', '위험 관리 참고']);
+  gd.push(['레이더 실전 기록', 'D', sc ? `채점 ${sc}건 (판정 기준까지 수개월~2년)` : '채점 전', '기록 중']);
+  gd.push(['분기 말 리밸런싱', qv ? (qv.q ? 'C' : 'F') : 'D', qv ? (qv.q ? '효과 있음 (과거)' : '뚜렷한 관계 없음') : '미실행', qv && qv.q ? '참고' : '판단 제외']);
+  gd.push(['옵션 감마(GEX) → 다음 날 변동', GV && GV.enough ? (GV.pass ? 'C' : 'F') : 'D', GV ? (GV.enough ? (GV.pass ? '마이너스 감마 다음 날 변동 더 큼' : '차이 뚜렷하지 않음') : `기록 ${GV.n}일 (60일 필요)`) : '미실행', '참고']);
+  if (hv && hv.res){ const best = Object.entries(hv.res).filter(([, r]) => r.n >= 30).some(([, r]) => r.up - hv.base.up >= 0.03); gd.push(['고위험 판정 규칙', best ? 'C' : 'F', best ? '일부 판정이 기준보다 +20% 도달이 잦음' : '판정 간 차이 뚜렷하지 않음', '관찰용']); } else gd.push(['고위험 판정 규칙', 'D', '고위험 탭 규칙 검증 미실행', '관찰용']);
+  if (SG) Object.entries(SG.G).forEach(([k, v]) => gd.push([`스윙 · ${SN[k] || k}`, v.g === 'PASS' ? 'B' : v.g === 'WATCH' ? 'D' : 'F', v.why && v.why.length ? '못 넘은 기준: ' + v.why.join(', ') : '관문 통과', v.g === 'PASS' ? '매매 검토' : '관찰용'])); else gd.push(['스윙 전략', 'D', '스윙 탭 전체 검증 미실행', '관찰용']);
+  gd.push(['코인 Supertrend', CV ? (CV.rules.st.cal === CV.m && CV.rules.st.recent === CV.m ? 'C' : 'D') : 'D', CV ? `효율 개선 ${CV.rules.st.cal}/${CV.m} · 2018년 이후 ${CV.rules.st.recent}/${CV.m}` : '코인 탭 미실행', '추가 검증 (코인 3개라 표본 작음)']);
+  const R3 = ls('gemai_r3Res', null), R3S = SUM && SUM.radar3 ? Object.values(SUM.radar3).pop() : null;
+  gd.push(['레이더 3.0 실험판 (상대 순위)', R3 ? (R3.pass ? 'B' : 'F') : 'D', `${R3 ? `과거 워크포워드: IC ${R3.ic.toFixed(3)} · t ${R3.t.toFixed(2)} · 플러스인 해 ${R3.yPos}/${R3.yN} (${R3.date})` : '레이더 탭에서 실험 미실행'}${R3S ? ` · 실전 기록 ${R3S.days}일, 채점 ${R3S.scoredDays}일${R3S.scoredDays ? `, IC ${(R3S.ic || 0).toFixed(3)}` : ''}` : ''}`, '관찰 — 실전 기록 확인 전에는 판단에 쓰지 않음']);
+  const VF_VER = '1.6 (2026-12-05)', VFraw = ls('gemai_vfRes', null), VF = VFraw && VFraw.ver === VF_VER ? VFraw : null, VFN = { h60: '60일', h20: '20일', ew: 'EWMA', har: 'HAR' };
+  gd.push(['변동성 예측 (EWMA, 다음 20일)', VF ? (VF.passEW ? 'B' : 'C') : 'D', VF ? `EWMA가 60일보다 나은 종목 ${VF.ewBeat}/${VF.n} · 참고: 최선 모델 ${VFN[VF.bestAll] || VF.bestAll} · 예측-실제 순위 상관 ${VF.rc.toFixed(2)} (${VF.date})` : '레이더 탭에서 검증 미실행 (버전 1.6)', VF && VF.passEW ? '위험 크기 계산에 활용 후보' : '참고']);
+  gd.push(['20거래일 가격 범위 (EWMA)', VF ? (VF.passRange ? 'B' : 'C') : 'D', VF ? `포함률 68%→${(VF.cov68 * 100).toFixed(1)}% · 95%→${(VF.cov95 * 100).toFixed(1)}%` : '미실행', VF && VF.passRange ? '위험 참고' : '참고 (보정 필요)']);
+  gd.push(['손절 도달 확률 (20거래일, 거리별)', VF ? (VF.passFP ? 'B' : 'C') : 'D', VF && VF.fpPass ? `통과: ${Object.entries(VF.fpPass).filter(([, v]) => v).map(([k]) => '−' + k).join(', ') || '없음'} · 미달·표본 부족: ${Object.entries(VF.fpPass).filter(([, v]) => !v).map(([k]) => '−' + k).join(', ') || '없음'} (5·10·60일과 사용자 손절가는 직접 검증 아님)` : '미실행', VF && VF.passFP ? '위험 참고' : '참고 (보정 필요)']);
+  gd.push(['변동성 맞춤 수량 조절', VF ? (VF.passS ? 'B' : 'F') : 'D', VF ? `같은 평균 비중보다 Sharpe 나은 종목 ${VF.shB}/${VF.n} · 낙폭 작은 종목 ${VF.ddB}/${VF.n}` : '레이더 탭에서 검증 미실행', VF && VF.passS ? '수량 계산에 반영 검토' : '참고']);
+  const MLR = ls('gemai_mlRes', null), MLS = SUM && SUM.ml ? Object.values(SUM.ml).pop() : null;
+  gd.push(['레이더 3.1 메타러닝 (20일 상승/하락)', MLR ? (MLR.pass ? 'B' : 'F') : 'D', `${MLR ? `과거 워크포워드 AUC ${MLR.auc.toFixed(3)} (95% ${MLR.ciAuc[0].toFixed(3)}~${MLR.ciAuc[1].toFixed(3)}) · 묶음 모델 ${MLR.pooled.toFixed(3)} · 유의한 지표 ${MLR.sig}/30 (${MLR.date})` : '레이더 탭에서 실험 미실행'}${MLS ? ` · 실전 채점 ${MLS.scored}건${isF(MLS.auc) ? `, AUC ${MLS.auc.toFixed(3)}` : ''}` : ''}`, '관찰 — 실전 기록 확인 전에는 판단에 쓰지 않음']);
+  gd.push(['거래량 신호 4종', 'F', '레이더·고위험 검증 모두 불통과', '판단 제외']);
+  const GC = { A: 'var(--green)', B: '#7FE3B8', C: 'var(--amber)', D: 'var(--muted)', F: 'var(--red)' }, best = ['A', 'B', 'C', 'D', 'F'].find(g => gd.some(x => x[1] === g));
+  $('evid').innerHTML = `<div class="scroll"><table><tr><th>규칙</th><th>등급</th><th>근거</th><th>쓰임</th></tr>${gd.map(([nm, g, why2, use]) => `<tr><td style="text-align:left">${nm}</td><td><b style="color:${GC[g]}">${g}</b></td><td style="text-align:left">${why2}</td><td>${use}</td></tr>`).join('')}</table></div>
+    <div class="dim">A 실전 기록(표본 밖) 통과 · B 미리 정한 과거 검증 통과 · C 일부 긍정(참고) · D 검증 전/표본 부족(관찰) · F 미리 정한 기준 불통과(판단 제외 — "효과가 없다는 증명"은 아니고 "효과를 확인하지 못함"). <b>A·B만 매수 여부·금액 판단에 반영</b>합니다.</div>
+    <div class="dim" style="margin-top:6px">`;
+  $('evid').innerHTML += `<div class="kv"><span class="k">10년 검증</span><span>${bs && bs.m ? `레이더 2.0이 보유보다 위험 대비 효율이 나았던 자산 <b>${bs.wCal}/${bs.m}</b> · 낙폭을 줄인 자산 ${bs.wDD}/${bs.m} (이 기기 ${bs.date} 실행)` : '이 기기에서 미실행 — 레이더 탭 [6단계] 일괄 검증'}</span>
+      <span class="k">서버 실전 기록</span><span>${sc ? `채점 ${sc}건 · 매수 검토 20일 평균 ${sp(g0 && g0.f20)} vs 전체 ${sp(gAll && gAll.f20)}${sc < 300 ? ' <span class="warn">(아직 표본 적음)</span>' : ''}` : '아직 채점 전 (기록 시작 후 20거래일 뒤부터)'}</span>
+      <span class="k">분기 말 효과</span><span>${qv ? (qv.q ? '<span class="good">효과 있음</span>' : '<span class="bad">효과 없음</span>') + ` (${qv.date})` : '검증 전'}</span></div>
+    <div class="dim" style="margin-top:4px">규칙의 효과는 현재 버전·설정으로 실행한 검증 결과로 판단하세요. 지금까지 확인된 것 이상의 효과를 이 화면이 보장하지 않습니다.</div></div>`;
+
+  /* 6) 데이터 상태 */
+  const nyMin = (() => { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; }); return +p.hour * 60 + +p.minute; })();
+  const recState = (X, bad, part) => !X.date ? ['🔴', '기록 없음 (수집 실패 가능)'] : /버전|오류|판단 불가/.test(bad || '') ? ['🔴', bad] : !bad ? (part ? ['🟠', `${X.date} · 유효 기록 ${part}종목 — 시장 폭 등 비율 해석 주의${X.badN ? ` · 형식 오류 ${X.badN}건 제외` : ''}`] : ['🟢', `${X.date} 최신${X.badN ? ` · 형식 오류 ${X.badN}건 제외` : ''}`]) : tdBetween(new Date(X.date + 'T00:00:00Z'), new Date(expect + 'T00:00:00Z')) >= 2 ? ['🔴', `${X.date} — 2거래일 이상 갱신 안 됨 (GitHub 작업 확인)`] : nyMin >= 960 && nyMin < 1140 ? ['🟡', `${X.date} — 오늘 기록 갱신 대기 (장 마감 뒤 자동 실행, 지연될 수 있음)`] : ['🟠', `${X.date} — 마지막 거래일 기록 아직 없음 (지연 또는 실패)`];
+  const gLast = Array.isArray(G) ? G.filter(r => r.sym === 'SPY').sort((a, b) => a.date < b.date ? 1 : -1)[0] : null;
+  const ST = [['레이더 기록 (70종목)', ...recState(R, badR, partR)], ['고위험 기록 (100종목)', ...recState(K, badK, partK)], ['감마 기록 (SPY)', ...(gLast ? (gOK ? ['🟢', `${gLast.date}${gLast.intraday ? ' (장중 기록)' : ''}`] : ['🟠', `${gLast.date} — 오래됨`]) : ['🔴', '불러오지 못함'])],
+    ['코인 일봉', ...(CB ? (() => { const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10), old = CB.filter(x => !x.err && x.date < y), fail = CB.filter(x => x.err); if (fail.length) return ['🟠', `${fail.map(x => x.nm).join(', ')} 조회 실패${old.length ? ' · ' + old.map(x => `${x.nm} ${x.date}`).join(', ') + ' 오래됨' : ''} — 판단 제외`]; return old.length ? ['🟠', `${old.map(x => `${x.nm} ${x.date}`).join(', ')} — 어제(UTC) 확정 일봉이 아님`] : ['🟢', `${(CB.find(x => !x.err) || {}).date} UTC 확정`]; })() : ['🔴', '불러오지 못함'])], ['분기 수익률 (SPY·AGG)', ...(Q ? ['🟢', '받음'] : ['🔴', '불러오지 못함'])], ['보유 종목 시세', ...(!syms.length ? ['⚪', '보유 입력 없음'] : holdUnknown.some(x => !QOLD[x]) ? ['🔴', `조회 실패 ${holdUnknown.filter(x => !QOLD[x]).join(', ')}${Object.keys(QOLD).length ? ` · 오래됨 ${Object.keys(QOLD).join(', ')}` : ''}`] : Object.keys(QOLD).length ? ['🟠', `오래된 시세(판단 제외): ${Object.entries(QOLD).map(([x, q]) => `${x} ${q.date}`).join(', ')}`] : syms.some(x => QT[x] && QT[x].live) ? ['🔵', '장중 값 포함'] : ['🟢', '확정 종가'])]];
+  $('status').innerHTML = `<table><tr><th>데이터</th><th>상태</th><th style="text-align:left">설명</th></tr>${ST.map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td style="text-align:left">${c}</td></tr>`).join('')}</table>
+    <div class="dim">🟢 최신 · 🔵 장중(미확정) · 🟡 갱신 대기 · 🟠 늦음 · 🔴 실패/오래됨. 미국 주식은 뉴욕 시간, 코인은 UTC 기준. 서버 기록이 최신이 아니면 그 기록은 참고용으로만 보이고 판단에서 빠집니다.</div>`;
+  /* 7) 오늘 확인할 사항 (우선순위) */
+  const todo = [];
+  stopHits.forEach(x => todo.push(['🔴', `${esc(x)}: 현재가가 손절가 아래 — 규칙상 정리 검토`]));
+  holdUnknown.forEach(x => todo.push(['🔴', `보유 ${esc(x)} 시세 미확인 — 위험 판단 불가`]));
+  holdAlerts.forEach(x => todo.push(['🟠', `보유 ${esc(x)}: 200일선 아래 · Supertrend 하락 — 점검`]));
+  ST.filter(x => x[1] === '🔴' || x[1] === '🟠').forEach(x => todo.push([x[1] === '🔴' ? '🟠' : '🟡', `${x[0]}: ${x[2]}`]));
+  soon.filter(e => e.n <= 2).forEach(e => todo.push(['🟡', `${e.n === 0 ? '오늘' : 'D-' + e.n} ${e.nm} — 종가 무렵 변동·거래량 주의`]));
+  if (gOK && gLast && isF(gLast.zero30) && Math.abs((gLast.S0 - gLast.zero30) / gLast.S0) <= 0.01) todo.push(['🟡', `SPY 감마 전환점 ${gLast.zero30} 근접 (참고 · 등급 D)`]);
+  const CBok = CB ? CB.filter(x => !x.err && !x.stale) : [];
+  if (CBok.length === 3 && CBok.every(x => !x.plan.up)) todo.push(['🔵', '코인 3개 모두 Supertrend 하락 — 관찰']);
+  else if (CBok.length && CBok.every(x => !x.plan.up)) todo.push(['🟡', `확인된 코인 ${CBok.length}개 모두 Supertrend 하락 · 나머지 ${3 - CBok.length}개는 판단 불가`]);
+  if (!todo.length) todo.push(['🟢', '긴급하게 확인할 일 없음']);
+  $('todo').innerHTML = `<div class="tline">${todo.map(([i, t]) => `<span class="ic">${i}</span><span>${t}</span>`).join('')}</div>`;
+  /* 8) 결론 (규칙 기반 문장) */
+  const lines = [];
+  const fresh = [!badR, !badK, !!CB, !holdUnknown.length].filter(Boolean).length, DQ = fresh >= 4 ? ['높음', 'var(--green)'] : fresh >= 2 ? ['보통', 'var(--amber)'] : ['낮음', 'var(--red)'];
+  const agreeTxt = !brR.length ? '-' : brCov < 0.7 ? `기록 ${brR.length}/70종목뿐 — 계산 안 함` : `${pct(brR.filter(r => r.lt > 0 && r.mt > 0).length / brR.length, 0)}가 장기·중기 모두 상승${brCov < 0.9 ? ' (불완전)' : ''}${R.recs.length ? '' : ' (최신 기록 아님)'}`;
+  const EV = ['A', 'B'].includes(best) ? ['보통', 'var(--amber)'] : ['낮음', 'var(--red)'];
+  const VFg = VF, gTag = (nm, g) => `<span class="tag">${nm} <b style="color:${GC[g] || 'var(--muted)'}">${g}</b></span>`;
+  lines.push(`<span class="tag">데이터: 주식 기록 ${ST[0][1]} · 코인 ${ST[3][1]} · 감마 ${ST[2][1]} · 보유 ${syms.length ? `${syms.filter(x => QT[x]).length}/${syms.length}` : '입력 없음'}</span> <span class="tag">규칙 일치도 ${agreeTxt} (예측력 아님)</span>`);
+  lines.push(`근거(목적별): ${gTag('주가 방향', 'F')} ${gTag('종목 순위', ls('gemai_r3Res', null) ? (ls('gemai_r3Res', null).pass ? 'B' : 'F') : 'D')} ${gTag('진입·손절·목표', 'D')} ${gTag('변동성 예측(EWMA)', VFg ? (VFg.passEW ? 'B' : 'C') : 'D')} ${gTag('가격 범위', VFg ? (VFg.passRange ? 'B' : 'C') : 'D')} ${gTag('손절 확률', VFg ? (VFg.passFP ? 'B' : 'C') : 'D')} ${gTag('자동 수량 조절', VFg ? (VFg.passS ? 'B' : 'F') : 'D')} <span class="dim">— 한 기능의 등급이 다른 기능으로 옮겨 가지 않음</span>`);
+  if (stopHits.length || holdAlerts.length || holdUnknown.length) lines.push(`<b class="bad">먼저 보유 종목</b>: ${[...stopHits.map(x => x + ' 손절가 아래'), ...holdAlerts.map(x => x + ' 추세 약함'), ...holdUnknown.map(x => x + ' 미확인')].map(esc).join(' · ')}`);
+  lines.push(`시장 <b>변동 주의 ${LV[0]}</b> <span class="dim">(참고 · 등급 D라 매수 금액은 바꾸지 않음)</span>`);
+  lines.push(!R.recs.length ? `장기 계좌: <b class="bad">최신 기록이 없어 판단 불가</b>${R.ref ? ` <span class="dim">(${R.date} 기록은 참고용으로 아래 카드에)</span>` : ''}.` : cand.length ? `장기 계좌: 규칙에 맞는 <b>관찰용</b> 후보 ${cand.length}개 (상위 ${topR.slice(0, 3).map(r => `<b>${esc(r.sym)}</b> ${r.mode === 'pullback' ? usd(r.entry) + ' 부근' : usd(r.entry) + ' 돌파 시'}`).join(', ')}) — 레이더 매수 신호는 검증 기준을 통과하지 못했으니, 사더라도 정해진 매입 기준·손절가를 먼저 정하고 작게.` : '장기 계좌: 규칙에 맞는 후보 없음 — 오늘은 새로 사지 않는 것이 규칙입니다.');
+  lines.push(!K.recs.length ? `고위험 예산: <b class="bad">${K.date ? '최신 기록이 없어 판단 불가' : '기록을 불러오지 못해 판단 불가'}</b>${K.ref ? ` <span class="dim">(${K.date} 기록은 참고용으로 아래 카드에)</span>` : ''}.` : topK.length ? `고위험 예산: 후보 ${kc.length}개, 1회 한도 ${usd(stake)} — 2R은 계획 손익비이고, 1/3은 추세가 없고 기간 제한이 없다는 가정의 이론값일 뿐 실제 성공 확률이 아님 — 손절 규칙이 핵심.` : '고위험 예산: 해당 판정 종목 없음.');
+  if (CB) lines.push(`코인: ${CB.map(x => x.err || x.stale ? `${x.nm} <span class="dim">${x.err ? (/부족/.test(x.err) ? '데이터 부족' : '조회 실패') : '일봉 오래됨'} — 판단 제외</span>` : null).filter(Boolean).concat(CB.filter(x => !x.err && !x.stale).map(x => `${x.nm} Supertrend <b class="${x.plan.up ? 'good' : 'bad'}">${x.plan.up ? '상승' : '하락'}</b>${x.plan.up ? '' : ` (전환까지 ${sp(x.plan.entry / x.px - 1, 0)})`}`)).join(' · ')} — 규칙상 상태이며 가격 예측이 아닙니다.`);
+  if (SG || SL) lines.push(`스윙: ${SG && Object.values(SG.G).some(v => v.g === 'PASS') ? '검증 통과 전략 있음' : '검증 통과 전략 없음 → 후보는 실험적 관찰용'}${SL ? ` · 마지막 스캔(${SL.date}) 후보 ${SL.picks.length}개` : ''}.`);
+  if (syms.length && !stopHits.length && !holdAlerts.length && !holdUnknown.length) lines.push(`보유 ${syms.length}종목 모두 시세 확인 — 규칙상 긴급 경고 없음.`);
+  $('concl').style.borderColor = LV[1];
+  $('concl').innerHTML = `<h2>결론 <span class="chip" style="background:${LV[1]}">변동 주의 ${LV[0]}</span>${basisDate ? `<span class="tag">${basisDate} 종가 기준</span>` : ''}</h2>
+    ${lines.map(t => `<div class="big">• ${t}</div>`).join('')}
+    <div class="dim" style="margin-top:6px">미리 정한 규칙으로 자동 정리한 결과입니다(AI가 쓴 글이 아님). 검증 등급 A·B인 규칙만 판단에 쓰고, 나머지는 설명·관찰용입니다. 규칙들이 같은 방향을 가리켜도 그것이 상승 확률을 뜻하지는 않습니다.</div>`;
+}
+$('run').onclick = run; run();
+</script>
+</body>
+</html>

@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="기관 수급">
+<meta name="theme-color" content="#0B0F17">
+<title>기관 수급 터미널 (index3)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0B0F17;--panel:#131A26;--panel2:#1B2433;--line:#2A3446;--txt:#DCE3EE;--muted:#93A0B4;--dim:#667387;
+  --blue:#4C8DFF;--amber:#F2B33D;--red:#F0605D;--green:#2FC48D;--violet:#A98BFF;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Noto Sans KR",sans-serif;font-size:13px;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+input,select,button{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:6px}
+input,select{height:34px;padding:0 9px}button{height:34px;padding:0 12px;font-weight:700;cursor:pointer}button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.num{font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:20;background:rgba(11,15,23,.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hrow{max-width:1200px;margin:0 auto;padding:9px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{font-weight:800;letter-spacing:.3px}.brand small{color:var(--muted);font-weight:500;margin-left:6px}
+.legendB{display:flex;gap:6px;margin-left:auto;font-size:11px}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:4px;vertical-align:middle;margin-left:4px;white-space:nowrap}
+.gpos{color:#8CC4FF}.gneg{color:#FFB74D}.t-real{background:#123528;color:#7FE3B8}.t-asm{background:#3A2E12;color:#FFD58A}.t-ex{background:#2A3040;color:#AEB7C6}
+nav.tabs{max-width:1200px;margin:0 auto;padding:0 10px;display:flex;gap:2px;overflow-x:auto}
+nav.tabs button{height:38px;background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted);white-space:nowrap;font-size:12.5px}
+nav.tabs button[aria-selected=true]{color:#fff;border-bottom-color:var(--blue)}
+main{max-width:1200px;margin:0 auto;padding:12px 12px 30px}
+section[hidden]{display:none}
+.grid{display:grid;gap:10px}.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px}
+.card h2{font-size:14px;margin:0 0 6px}.card h3{font-size:12.5px;margin:10px 0 6px;color:var(--muted)}
+.big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px;font-variant-numeric:tabular-nums}.kv .k{color:var(--muted)}
+.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.dim{color:var(--dim);font-size:11.5px;line-height:1.55}.muted{color:var(--muted)}
+.tline{display:grid;grid-template-columns:22px 1fr;gap:4px 8px;font-size:12.5px;line-height:1.55;margin:6px 0}.tline .ic{text-align:center}
+.lvl{font-size:18px;font-weight:800}.chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:700;margin-left:6px}
+.note{border-left:3px solid var(--amber);background:#221C10;padding:8px 10px;border-radius:0 6px 6px 0;font-size:12px;line-height:1.55;margin-top:8px}
+.fail{border-left-color:var(--red);background:#2A1517}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;text-align:right;border-bottom:1px solid #232C3B}th:first-child,td:first-child{text-align:left}th{color:var(--dim);font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label.f{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:11.5px;font-weight:600}label.f input,label.f select{width:100%}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.chartBox{position:relative;height:260px}
+.prog{height:4px;background:var(--panel2);border-radius:2px;overflow:hidden;margin-top:6px}.prog>div{height:100%;width:0;background:var(--blue);transition:width .2s}
+input[type=range]{width:100%;height:28px;padding:0;background:transparent;border:0;accent-color:var(--blue)}
+footer{max-width:1200px;margin:0 auto;padding:6px 14px 20px;color:var(--dim);font-size:11px;line-height:1.6}footer a{color:var(--muted)}
+.modalBg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:50}.modalBg[hidden]{display:none}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:12px 12px 0 0;width:min(560px,100%);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:9px;max-height:85vh;overflow:auto;line-height:1.55}
+@media (prefers-reduced-motion:reduce){.prog>div{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <span class="brand">INSTITUTIONAL FLOW<small>기관 수급 시차 · 딜러 헤징 (index3)</small></span>
+    <span class="legendB"><span class="tag t-real">실데이터</span><span class="tag t-asm">가정</span><span class="tag t-ex">예시</span></span>
+    <button id="btnHelp" style="height:30px" aria-label="도움말">?</button><button id="btnSet" style="height:30px" aria-label="설정">⚙</button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-t="ov" aria-selected="true">📊 개요·달력</button>
+    <button role="tab" data-t="qt" aria-selected="false">⚖️ 분기 말 리밸런싱</button>
+    <button role="tab" data-t="gx" aria-selected="false">🛡️ 옵션 감마 (GEX)</button>
+    <button role="tab" data-t="ix" aria-selected="false">📌 지수 편입·퇴출</button>
+  </nav>
+</header>
+
+<main>
+<!-- ================= 개요 ================= -->
+<section id="sec-ov">
+  <div class="card" id="today" style="margin-bottom:10px;border-width:1.5px"><h2>🧭 오늘의 해석</h2><div class="dim">데이터를 불러오면 자동으로 정리됩니다...</div></div>
+  <div class="grid g3">
+    <div class="card"><h2>⚖️ 분기 말 리밸런싱 <span class="tag t-real">실데이터</span><span class="tag t-asm">가정</span></h2><div id="ovQ" class="dim">불러오는 중...</div></div>
+    <div class="card"><h2>🛡️ 옵션 딜러 감마 (추정) <span class="tag t-real">옵션 데이터</span><span class="tag t-asm">딜러 포지션 가정</span></h2><div id="ovG" class="dim">감마 탭에서 옵션체인을 불러오면 표시됩니다.</div></div>
+    <div class="card"><h2>📌 지수 편입·퇴출</h2><div id="ovI" class="dim"></div></div>
+  </div>
+  <div class="card" style="margin-top:10px"><h2>다가오는 기계적 수급 일정 <span class="tag t-real">달력 계산</span></h2>
+    <div id="cal"></div>
+    <div class="dim" style="margin-top:6px">NYSE 휴장일(2025~2027)을 반영한 거래일 기준입니다. 날짜만 확실하고, 그날 수급의 크기와 방향은 확실하지 않습니다. 지수 편입 종목·물량은 지수회사 공지를 확인하세요.</div></div>
+  <div class="card" style="margin-top:10px"><h2>이 수급 이야기들이 실제로 통했나?</h2><div id="ovE" class="dim"></div></div>
+</section>
+
+<!-- ================= 분기 말 ================= -->
+<section id="sec-qt" hidden>
+  <div class="grid g2">
+    <div class="card">
+      <h2>분기 누적 수익률과 60/40 비중 이탈</h2>
+      <div class="fg">
+        <label class="f">채권 대표 ETF<select id="qBond"><option value="AGG">AGG (종합채권)</option><option value="TLT">TLT (장기국채)</option><option value="IEF">IEF (중기국채)</option></select></label>
+        <label class="f">대상 자산 규모 ($T) <span class="tag t-asm">가정</span><input id="qAum" type="number" inputmode="decimal" value="15" step="1"></label>
+        <label class="f">기계적 리밸런싱 참여율 (%) <span class="tag t-asm">가정</span><input id="qPart" type="number" inputmode="decimal" value="50" step="5"></label>
+      </div>
+      <div class="prog"><div id="qBar"></div></div>
+      <div id="qNow" style="margin-top:8px"></div>
+      <div class="note">규모와 참여율은 아무도 정확히 모릅니다. 연기금·타깃데이트펀드는 달력이 아닌 비중 범위(예: ±2~5%p)로 리밸런싱하거나 매일 조금씩 맞추는 경우도 많아, 계산된 금액은 <b>방향과 대략적인 크기</b>만 참고하세요.</div>
+    </div>
+    <div class="card">
+      <h2>검증: 주식이 많이 오른 분기의 마지막 주에 정말 약했나? <span class="tag t-real">실데이터</span></h2>
+      <div class="dim">10년 일봉으로, 분기 마감 5거래일 전까지의 "주식 − 채권" 수익률 차이(가로)와 마지막 5거래일의 "주식 − 채권" 수익률(세로)을 비교합니다. 리밸런싱 압력이 있다면 오른쪽 아래로 기울어야 합니다. 같은 방식으로 월말(마지막 3거래일)도 봅니다.</div>
+      <label class="f" style="margin-top:6px">검증 기간<select id="qPer"><option value="10y">최근 10년</option><option value="long">2000년부터 (채권 ETF 상장 이후)</option></select></label>
+      <button class="primary" id="qVal" style="width:100%;margin-top:8px">검증 실행</button>
+      <div class="chartBox" style="margin-top:8px"><canvas id="qScatter"></canvas></div>
+      <div id="qValOut"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= GEX ================= -->
+<section id="sec-gx" hidden>
+  <div class="card">
+    <h2>옵션 딜러 감마 노출 (GEX) <span class="tag t-real">CBOE 15분 지연</span><span class="tag t-asm">딜러 포지션 가정</span></h2>
+    <div class="fg">
+      <label class="f">기초자산<select id="gSym"><option value="SPY">SPY</option><option value="_SPX">SPX 지수</option><option value="QQQ">QQQ</option><option value="IWM">IWM</option></select></label>
+      <label class="f">포함할 만기<select id="gExp"><option value="7">7일 이내</option><option value="30" selected>30일 이내</option><option value="90">90일 이내</option><option value="9999">전체</option></select></label>
+      <label class="f" style="justify-content:flex-end"><button class="primary" id="gLoad">옵션체인 불러오기</button></label>
+    </div>
+    <div class="prog"><div id="gBar"></div></div>
+    <div id="gOut" class="dim" style="margin-top:8px">CBOE가 공개하는 지연 옵션체인(미결제약정·내재변동성·감마)으로 계산합니다. 시세 프록시가 CBOE 주소를 허용해야 합니다(⚙ 도움말 참고).</div>
+  </div>
+  <div class="grid g2" style="margin-top:10px">
+    <div class="card"><h2>행사가별 순감마 ($ / 지수 1% 이동)</h2><div class="chartBox"><canvas id="gStrike"></canvas></div>
+      <div class="dim">초록 = 콜(딜러가 산 것으로 가정 → 가격을 붙잡는 쪽), 빨강 = 풋(딜러가 판 것으로 가정 → 움직임을 키우는 쪽). 파란 선 = 현재가.</div></div>
+    <div class="card"><h2>가격이 움직이면 전체 감마는? (가정 시나리오)</h2><div class="chartBox"><canvas id="gCurve"></canvas></div>
+      <label class="f" style="margin-top:6px">가정 가격 <span id="gSpotTxt" class="num"></span><input id="gSpot" type="range" min="0" max="100" value="50" aria-label="가정 가격"></label>
+      <div id="gWhat" class="dim"></div></div>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <h2>📒 감마 일일 기록과 검증 <span class="tag t-real">매일 자동 기록</span></h2>
+    <div class="dim">GitHub가 매 거래일 장 마감 뒤 SPY·QQQ·SPX의 감마를 자동으로 기록합니다(설정 방법은 함께 드린 안내 참고). 쌓인 기록으로 "마이너스 감마인 날 다음 날 실제로 더 크게 움직였나"를 검증합니다. 최근 변동성의 영향을 빼고 비교해, 감마가 "이미 시끄러운 시장"을 다시 말해 주는 것인지 새 정보인지 구분합니다.</div>
+    <div class="row" style="margin-top:8px"><button class="primary" id="lgRun" style="flex:1">기록 불러오기·검증</button></div>
+    <div id="lgOut" class="dim" style="margin-top:8px"></div>
+    <div class="chartBox" style="margin-top:8px"><canvas id="lgChart"></canvas></div>
+  </div>
+</section>
+
+<!-- ================= 지수 편입 ================= -->
+<section id="sec-ix" hidden>
+  <div class="grid g2">
+    <div class="card">
+      <h2>편입 수요 계산기 <span class="tag t-asm">가정</span></h2>
+      <div class="fg">
+        <label class="f">지수<select id="iIdx"><option value="0.24">S&amp;P 500</option><option value="0.10">NASDAQ 100</option><option value="0.17">Russell 2000</option></select></label>
+        <label class="f">패시브 보유 비율 (%) <span class="tag t-asm">가정</span><input id="iPass" type="number" inputmode="decimal" value="24" step="1"></label>
+        <label class="f">시가총액 ($B)<input id="iCap" type="number" inputmode="decimal" value="45"></label>
+        <label class="f">유동주식 비율 (%)<input id="iFloat" type="number" inputmode="decimal" value="85"></label>
+        <label class="f">일평균 거래대금 ($M)<input id="iAdv" type="number" inputmode="decimal" value="650"></label>
+      </div>
+      <div id="iCalc" style="margin-top:8px"></div>
+      <div class="note">예전 코드의 "예상 초과수익 +7.4%"는 근거 없는 공식이라 뺐습니다. S&amp;P 500 편입 효과는 1990년대 평균 약 7%에서 2010년대 1% 안팎으로 크게 줄었다는 연구가 있습니다(Greenwood·Sammon, "사라지는 지수 효과"). 편입이 공지되면 많은 참여자가 미리 사 두기 때문입니다.</div>
+    </div>
+    <div class="card">
+      <h2>실제 편입 사례로 확인 <span class="tag t-real">실데이터</span></h2>
+      <div class="fg">
+        <label class="f">티커<input id="eSym" autocapitalize="characters" placeholder="예: PLTR"></label>
+        <label class="f">구분<select id="eType"><option value="add">편입</option><option value="del">퇴출</option></select></label>
+        <label class="f">공지일 (장 마감 후 공지 기준)<input id="eAnn" type="date"></label>
+        <label class="f">패시브 매수일 (효력 전 마지막 종가일)<input id="eEff" type="date"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="eAdd">사례 추가</button><button id="eEx">예시 사례 불러오기</button><button class="primary" id="eRun" style="flex:1">실제 반응 계산</button></div>
+      <div class="prog"><div id="eBar"></div></div>
+      <div id="eOut" class="dim" style="margin-top:6px">공지일 종가 → 패시브 매수일 종가, 그 뒤 5·10거래일의 SPY 대비 초과수익을 계산합니다.</div>
+      <div class="chartBox" style="margin-top:8px"><canvas id="eChart"></canvas></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>교육·연구용 분석 도구이며 투자 권유가 아닙니다. 가격: Yahoo Finance(프록시 경유), 옵션: CBOE 지연 시세(비공식 공개 경로, 15분 지연). <span id="status"></span></footer>
+
+<div class="modalBg" id="setBg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="setT">
+  <b id="setT">설정</b>
+  <label class="f">CORS 프록시 주소<input id="setProxy" autocomplete="off" spellcheck="false"></label>
+  <label class="f">감마 일일 기록 주소 (GitHub raw)<input id="setLog" autocomplete="off" spellcheck="false" placeholder="https://raw.githubusercontent.com/아이디/저장소/main/data/gex_log.json"></label>
+  <p class="dim" style="margin:0">index.html과 같은 프록시를 씁니다. 감마 탭은 프록시가 <b>cdn.cboe.com</b>을 허용해야 하므로, 함께 드린 stock-proxy-worker-v2.js로 프록시 워커를 바꿔 주세요(기존 앱도 그대로 동작합니다).</p>
+  <div class="row" style="justify-content:flex-end"><button id="setCancel">취소</button><button class="primary" id="setSave">저장</button></div></div></div>
+<div class="modalBg" id="helpBg" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpT">
+  <b id="helpT">용어와 해석</b>
+  <div><b class="warn">분기 말 60/40 리밸런싱</b>: 주식 60%·채권 40%를 유지하는 기관은 분기 중 주식이 더 오르면 주식을 팔고 채권을 사서 비율을 되돌립니다. 다만 규모·시점은 공개되지 않고, 미리 거래하는 참여자가 많아 효과는 작거나 사라질 수 있습니다. 이 앱의 검증 탭이 실제로 확인합니다.</div>
+  <div><b class="good">감마 노출(GEX)</b>: 옵션을 판 딜러는 가격이 움직일 때 주식·선물로 헤지합니다. 딜러가 순감마 플러스면 오를 때 팔고 내릴 때 사서 변동을 줄이고, 마이너스면 반대로 움직임을 키우는 경향이 있다고 봅니다. <b>딜러의 실제 포지션은 공개되지 않아</b> "고객은 풋을 사고 콜을 판다"는 관례적 가정을 씁니다. 감마는 방향보다 <b>변동성의 크기</b>와 관련이 있다는 연구가 많습니다.</div>
+  <div><b style="color:var(--blue)">지수 편입</b>: 패시브 펀드는 효력 직전 종가에 사므로 그날 거래량이 크게 늡니다. 하지만 공지 직후 미리 사는 참여자가 많아, 편입 효과(초과수익)는 예전보다 크게 줄었습니다.</div>
+  <div class="dim">원래 코드의 "다크풀 매수 지수(DIX)"는 지수 가격으로 만든 가짜 숫자여서 뺐습니다. 실제 DIX는 SqueezeMetrics가 FINRA 공매도 거래량으로 계산하는 유료 지표입니다.</div>
+  <div class="row" style="justify-content:flex-end"><button class="primary" id="helpClose">확인</button></div></div></div>
+
+<script>
+'use strict';
+/* ================= 공통 ================= */
+const $ = id => document.getElementById(id), isF = Number.isFinite;
+const store = { get(k, d){ try { const v = localStorage.getItem('if_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v){ try { localStorage.setItem('if_' + k, JSON.stringify(v)); } catch (e) {} } };
+const S = { proxy: store.get('proxy', 'https://stock-proxy.schoigatech.workers.dev/?url='), cache: {}, charts: {}, gex: null, events: store.get('events', []), qVal: store.get('qVal', null), logUrl: store.get('logUrl', '') || 'https://raw.githubusercontent.com/SKSK2023/gex-log/main/data/gex_log.json', log: null, gVal: store.get('gVal', null) };
+const pct = (x, d = 1) => isF(x) ? (x * 100).toFixed(d) + '%' : '-', sp = (x, d = 1) => isF(x) ? (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + '%' : '-';
+const money = (x, unit = 'B') => isF(x) ? `${x < 0 ? '-' : ''}$${Math.abs(x).toLocaleString('en-US', { maximumFractionDigits: 1 })}${unit}` : '-';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN;
+const corr = (x, y) => { const mx = mean(x), my = mean(y); let a = 0, b = 0, c = 0; for (let i = 0; i < x.length; i++){ a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; c += (y[i] - my) ** 2; } return a / Math.sqrt(b * c); };
+const Phi = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989422804014327 * Math.exp(-x * x / 2), p = d * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return x >= 0 ? 1 - p : p; };
+const pCorr = (r, n) => { const t = r * Math.sqrt((n - 2) / Math.max(1e-12, 1 - r * r)); return Phi(t); };   // 단측 p (r < 0 쪽) ≈ Φ(t), 정규 근사
+const status = m => { $('status').textContent = m; };
+
+/* ================= 데이터 ================= */
+const viaProxy = u => { const p = (S.proxy || '').trim(); return !p ? u : p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + encodeURIComponent(u); };
+async function fetchJSON(url, ms = 20000){ const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { cache: 'no-store', signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  catch (e) { throw new Error(e.name === 'AbortError' ? `응답 지연(${ms / 1000}초 초과)` : e.message); } finally { clearTimeout(tm); } }
+// 일봉: 날짜 문자열(YYYY-MM-DD)과 수정종가
+async function daily(sym, range = '10y'){
+  const key = sym + '|' + range, hit = S.cache[key]; if (hit && Date.now() - hit.ts < 300000) return hit.d;
+  // 'long' = 2000년부터 (range=max는 월봉으로 올 수 있어 기간을 직접 지정)
+  const q0 = range === 'long' ? `period1=946684800&period2=${Math.floor(Date.now() / 1000)}` : `range=${range}`;
+  const j = await fetchJSON(viaProxy(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?${q0}&interval=1d`));
+  const r = j && j.chart && j.chart.result && j.chart.result[0]; if (!r || !r.timestamp) throw new Error(`${sym} 데이터 없음`);
+  const q = r.indicators.quote[0], adj = r.indicators.adjclose && r.indicators.adjclose[0] && r.indicators.adjclose[0].adjclose, d = { sym, date: [], c: [], v: [] };
+  r.timestamp.forEach((ts, i) => { const c = adj && isF(adj[i]) ? adj[i] : q.close[i]; if (!isF(c) || c <= 0) return; const dt = new Date(ts * 1000).toISOString().slice(0, 10);
+    if (d.date.length && d.date[d.date.length - 1] === dt){ d.c[d.c.length - 1] = c; return; } d.date.push(dt); d.c.push(c); d.v.push(isF(q.volume[i]) ? q.volume[i] : 0); });
+  if (d.c.length < 30) throw new Error(`${sym} 데이터가 짧습니다`);
+  const gaps = d.date.slice(1).map((x, i) => (Date.parse(x) - Date.parse(d.date[i])) / 864e5).sort((a, b) => a - b); if (gaps[gaps.length >> 1] > 3) throw new Error(`${sym} 일봉이 아닌 데이터가 왔습니다`);
+  S.cache[key] = { d, ts: Date.now() }; return d;
+}
+
+/* ================= 거래소 달력 ================= */
+const HOL = new Set(['2025-01-01', '2025-01-09', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26', '2025-06-19', '2025-07-04', '2025-09-01', '2025-11-27', '2025-12-25',
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24']);
+const ymd = dt => dt.toISOString().slice(0, 10), D = (y, m, d) => new Date(Date.UTC(y, m, d));
+const isTD = dt => { const w = dt.getUTCDay(); return w !== 0 && w !== 6 && !HOL.has(ymd(dt)); };
+const nyToday = () => { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; }); return D(+p.year, +p.month - 1, +p.day); };
+const lastTD = (y, m) => { let dt = D(y, m + 1, 0); while (!isTD(dt)) dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - 1); return dt; };   // 그 달 마지막 거래일
+const thirdFri = (y, m) => { let dt = D(y, m, 1); while (dt.getUTCDay() !== 5) dt = D(y, m, dt.getUTCDate() + 1); dt = D(y, m, dt.getUTCDate() + 14); if (!isTD(dt)) dt = D(y, m, dt.getUTCDate() - 1); return dt; };
+function tdBetween(a, b){ let n = 0, dt = D(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate()); while (dt < b){ dt = D(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() + 1); if (isTD(dt)) n++; } return n; }
+function calendar(){
+  const t0 = nyToday(), ev = [];
+  for (let k = 0; k < 5; k++){ const y = t0.getUTCFullYear() + Math.floor((t0.getUTCMonth() + k) / 12), m = (t0.getUTCMonth() + k) % 12;
+    const me = lastTD(y, m), opx = thirdFri(y, m), q = m % 3 === 2;
+    ev.push({ dt: opx, nm: q ? '분기 동시 만기 (트리플 위칭)' : '월간 옵션 만기', note: q ? 'S&P 500·나스닥100 분기 리밸런싱 효력(장 마감 후). 패시브 매매가 종가에 몰림' : '만기 전후 행사가 근처로 끌리는 "핀닝"이 거론됨', col: q ? 'var(--amber)' : 'var(--green)' });
+    if (q && m === 11) ev.push({ dt: opx, nm: '나스닥100 연례 종목 교체', note: '12월 분기 만기일 장 마감 후 효력', col: 'var(--blue)' });
+    // Russell 미국 지수: 2026년부터 6월·12월 반기 재구성. 옵션 만기일에서 추정하지 않고 지수 일정으로 따로 관리
+    const RUSSELL = { '2026-12': ['2026-12-11', '공식 일정 (FTSE Russell 2026-09-01 발표): 12월 11일 장 마감 뒤 효력'] };
+    if (m === 5 || m === 11){ const key = `${y}-${String(m + 1).padStart(2, '0')}`, off = RUSSELL[key];
+      let dt; if (off){ const [yy, mm, dd] = off[0].split('-').map(Number); dt = D(yy, mm - 1, dd); }
+      else { dt = D(y, m, 1); while (dt.getUTCDay() !== 5) dt = D(y, m, dt.getUTCDate() + 1); dt = D(y, m, dt.getUTCDate() + 7 * (m === 5 ? 3 : 1)); while (!isTD(dt)) dt = D(y, m, dt.getUTCDate() - 1); }
+      if (m === 5 || y >= 2026) ev.push({ dt, nm: 'Russell 지수 재구성', note: off ? off[1] : `규칙 추정(${m === 5 ? '6월 넷째' : '12월 둘째'} 금요일 장 마감 뒤) — FTSE Russell 공식 일정으로 확인`, col: 'var(--blue)' }); }
+    ev.push({ dt: me, nm: q ? '분기 말 (마지막 거래일)' : '월말', note: q ? '분기 리밸런싱이 집중된다고 알려진 날' : '월말 리밸런싱', col: q ? 'var(--red)' : 'var(--dim)' });
+    if (m === 1 || m === 4 || m === 7 || m === 10) ev.push({ dt: me, nm: 'MSCI 분기 지수 리뷰 효력 (추정)', note: '규칙 추정: 2·5·8·11월 마지막 거래일 장 마감 — MSCI 공식 발표로 확인', col: 'var(--blue)' }); }
+  // 경제 일정 (기계적 수급과 다른 종류): FOMC 금리 결정 = 회의 둘째 날 14:00 ET. 2026은 연준 확정 일정, 2027은 연준 잠정 일정(바뀔 수 있음)
+  const FOMC = ['2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-12-08'];
+  FOMC.forEach(x => { const [yy, mm, dd] = x.split('-').map(Number); ev.push({ dt: D(yy, mm - 1, dd), nm: 'FOMC 금리 결정 (경제 일정)', note: `14:00 ET 발표 · ${yy === 2026 ? '연준 확정 일정' : '연준 잠정 일정'} — 수급 이벤트가 아니라 변동성 이벤트`, col: 'var(--muted)' }); });
+  return ev.filter(e => e.dt >= t0).sort((a, b) => a.dt - b.dt).slice(0, 9).map(e => Object.assign(e, { n: tdBetween(t0, e.dt) }));
+}
+function renderCal(){ const ev = calendar();
+  $('cal').innerHTML = `<table><tr><th>날짜</th><th style="text-align:left">일정</th><th>거래일</th></tr>${ev.map(e => `<tr><td>${ymd(e.dt)}</td><td style="text-align:left"><b style="color:${e.col}">${e.nm}</b><br><span class="dim">${e.note}</span></td><td>${e.n === 0 ? '오늘' : 'D-' + e.n}</td></tr>`).join('')}</table>`; }
+
+/* ================= 분기 말 리밸런싱 ================= */
+// 직전 분기 마지막 거래일: 데이터에서 분기 첫날 이전의 마지막 날짜
+function qStart(dates, last){ const y = +last.slice(0, 4), m = +last.slice(5, 7) - 1, qm = m - m % 3, first = ymd(D(y, qm, 1)); let i = dates.length - 1; while (i >= 0 && dates[i] >= first) i--; return dates[Math.max(0, i)]; }
+// 달마다 마지막 거래일의 인덱스 (데이터 기준)
+function monthEnds(dates){ const o = new Map(); dates.forEach((d, i) => o.set(d.slice(0, 7), i)); return o; }
+const idxOnOrBefore = (dates, dt) => { let lo = 0, hi = dates.length - 1, r = -1; while (lo <= hi){ const m = (lo + hi) >> 1; if (dates[m] <= dt){ r = m; lo = m + 1; } else hi = m - 1; } return r; };
+async function loadQuarter(){
+  $('qBar').style.width = '20%';
+  try { const bsym = $('qBond').value, [E, B] = await Promise.all([daily('SPY'), daily(bsym)]); $('qBar').style.width = '100%';
+    const n = E.c.length, last = E.date[n - 1], st = qStart(E.date, last), ie = idxOnOrBefore(E.date, st), ib = idxOnOrBefore(B.date, st), jb = idxOnOrBefore(B.date, last);
+    const rE = E.c[n - 1] / E.c[ie] - 1, rB = B.c[jb] / B.c[ib] - 1, wE = 0.6 * (1 + rE) / (0.6 * (1 + rE) + 0.4 * (1 + rB)), drift = wE - 0.6;
+    const aum = +$('qAum').value || 0, part = (+$('qPart').value || 0) / 100, grow = 0.6 * (1 + rE) + 0.4 * (1 + rB), flow = -drift * aum * 1000 * grow * part;   // $B, 음수 = 주식 매도
+    const y = +last.slice(0, 4), m = +last.slice(5, 7) - 1, qEnd = lastTD(y, m - m % 3 + 2), left = tdBetween(D(y, m, +last.slice(8, 10)), qEnd);
+    const fl = (A, q) => -drift * A * 1000 * grow * q, lo = fl(aum, 0.1), hi = fl(aum, 0.75);
+    S.q = { rE, rB, wE, drift, flow, last, qEnd: ymd(qEnd), left, bsym, lo, hi };
+    $('qNow').innerHTML = `<div class="kv"><span class="k">기간</span><span>${st} 종가 → ${last} 종가 <span class="tag t-real">실데이터</span></span>
+      <span class="k">분기 누적</span><span>SPY <b class="${rE >= 0 ? 'good' : 'bad'}">${sp(rE)}</b> · ${bsym} <b class="${rB >= 0 ? 'good' : 'bad'}">${sp(rB)}</b> · 차이 ${sp(rE - rB)}p</span>
+      <span class="k">60/40이었다면</span><span>지금 <b>${pct(wE)} : ${pct(1 - wE)}</b> (주식 ${drift >= 0 ? '+' : ''}${(drift * 100).toFixed(2)}%p 이탈)</span>
+      <span class="k">분기 말까지</span><span>${S.q.qEnd} · ${left}거래일 남음</span>
+      <span class="k">추정 주식 수급</span><span><b class="${flow >= 0 ? 'good' : 'bad'}">${flow >= 0 ? '+' : ''}${money(flow)}</b> ${flow >= 0 ? '매수' : '매도'} <span class="tag t-asm">가정</span> = 이탈 × 자산 $${aum}T × 참여율 ${(part * 100).toFixed(0)}%</span></div>
+      <div class="dim" style="margin-top:4px">${Math.abs(drift) < 0.02 ? `이탈이 ${(Math.abs(drift) * 100).toFixed(1)}%p라, 허용 범위(흔히 ±2~5%p)를 두고 리밸런싱하는 기관은 움직이지 않을 가능성이 큽니다.` : '이탈이 2%p 이상입니다. 다만 아래 검증에서 과거에 실제로 가격 영향이 보였는지 확인하세요.'} 분기 말까지 ${left}거래일 남아 그 사이 가격이 움직이면 방향도 바뀔 수 있습니다.</div>
+      <table style="margin-top:6px"><tr><th>대상 자산 ＼ 참여율</th>${[0.1, 0.25, 0.5, 0.75].map(q => `<th>${q * 100}%</th>`).join('')}</tr>${[5, 10, 15, 20].map(A => `<tr><td>$${A}T</td>${[0.1, 0.25, 0.5, 0.75].map(q => { const v = fl(A, q); return `<td style="${A === aum && Math.abs(q - part) < 1e-9 ? 'outline:1px solid var(--blue);' : ''}">${v >= 0 ? '+' : ''}${money(v)}</td>`; }).join('')}</tr>`).join('')}</table>
+      <div class="dim">같은 이탈이라도 가정에 따라 금액이 수십 배 달라집니다. 이 표는 통계적 신뢰구간이 아니라 <b>가정에 따른 시나리오 범위</b>이고, 추정 신뢰도는 <b>낮음</b>, 과거 가격 예측력은 아래 검증에서 <b>확인되지 않았습니다</b>.</div>`;
+    renderOverview();
+  } catch (e) { $('qNow').innerHTML = `<div class="note fail">데이터를 불러오지 못했습니다: ${esc(e.message)}. ⚙에서 프록시 주소를 확인하세요.</div>`; $('ovQ').textContent = '데이터 연결 실패'; }
+}
+async function validateQuarter(){
+  $('qVal').disabled = true; $('qValOut').textContent = '데이터로 계산 중...';
+  try { const bsym = $('qBond').value, per = $('qPer') ? $('qPer').value : '10y', [E, B] = await Promise.all([daily('SPY', per), daily(bsym, per)]);
+    const ME = monthEnds(E.date), keys = [...ME.keys()], curM = E.date[E.date.length - 1].slice(0, 7);
+    const run = (months, k) => { const pts = [], step = months.length === 4 ? 3 : 1;
+      keys.forEach((key, j) => { const m = +key.slice(5, 7) - 1; if (!months.includes(m) || key === curM || j - step < 0) return;   // 진행 중인 달은 제외
+        const iEnd = ME.get(key), iSt = ME.get(keys[j - step]), endD = E.date[iEnd], prevD = E.date[iSt]; if (iEnd - k <= iSt) return;
+        const iMid = iEnd - k, bE = B.date.indexOf(endD), bS = B.date.indexOf(prevD), bM = B.date.indexOf(E.date[iMid]); if (bE < 0 || bS < 0 || bM < 0) return;
+        const iNext = Math.min(E.c.length - 1, iEnd + k), bN = B.date.indexOf(E.date[iNext]);
+        const x = (E.c[iMid] / E.c[iSt] - 1) - (B.c[bM] / B.c[bS] - 1), y1 = (E.c[iEnd] / E.c[iMid] - 1) - (B.c[bE] / B.c[bM] - 1);
+        const y2 = iNext > iEnd && bN > bE ? (E.c[iNext] / E.c[iEnd] - 1) - (B.c[bN] / B.c[bE] - 1) : NaN;
+        pts.push({ x, y: y1, y2, d: endD }); });
+      return pts; };
+    const Q = run([2, 5, 8, 11], 5), M = run([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 3);
+    // 순위(스피어만) 상관: 값 대신 순위로 계산해 극단값 몇 개에 덜 흔들림 (동점은 평균 순위)
+    const rank = a => { const idx = a.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]), r = new Array(a.length);
+      for (let i = 0; i < idx.length;){ let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; for (let k = i; k <= j; k++) r[idx[k][1]] = (i + j) / 2 + 1; i = j + 1; } return r; };
+    const stat = P => { const r = corr(P.map(p => p.x), P.map(p => p.y)), n = P.length, s = P.slice().sort((a, b) => a.x - b.x), t3 = Math.floor(n / 3);
+      const hi = s.slice(n - t3), lo = s.slice(0, t3), hiNeg = hi.filter(p => p.y < 0).length, P2 = P.filter(p => isF(p.y2)), r2 = P2.length > 5 ? corr(P2.map(p => p.x), P2.map(p => p.y2)) : NaN;
+      const rs = corr(rank(P.map(p => p.x)), rank(P.map(p => p.y)));
+      // 극단 제외: 가로값(마감 전 주식−채권)의 절댓값이 가장 큰 5%(최소 1개)를 빼고 다시 계산 — 기준은 결과를 보기 전에 고정
+      const k = Math.max(1, Math.round(n * 0.05)), cut = P.slice().sort((a, b) => Math.abs(b.x) - Math.abs(a.x)), out = cut.slice(0, k), keep = cut.slice(k), rx = corr(keep.map(p => p.x), keep.map(p => p.y));
+      return { n, r, p: pCorr(r, n), rs, ps: pCorr(rs, n), rx, px: pCorr(rx, keep.length), nx: keep.length, out, hiY: mean(hi.map(p => p.y)), loY: mean(lo.map(p => p.y)), hiNeg, t3, r2 }; };
+    const sQ = stat(Q), sM = stat(M);
+    // 상관의 95% 구간 (피셔 변환)
+    const ci = (r, n) => { const z = Math.atanh(Math.max(-0.999, Math.min(0.999, r))), se = 1 / Math.sqrt(Math.max(1, n - 3)); return [Math.tanh(z - 1.96 * se), Math.tanh(z + 1.96 * se)]; };
+    // 사건 연구: 분기 말(D) 전후 구간별 "주식 − 채권" 수익률과, 구간 시작 전(D-21까지)의 분기 누적 차이의 상관. 위약 비교 = 같은 계산을 분기 말 30거래일 전으로 옮겨서
+    const WIN = [['D-20~D-11', -20, -11], ['D-10~D-6', -10, -6], ['D-5~D-1', -5, -1], ['D+1~D+5', 1, 5], ['D+6~D+10', 6, 10]];
+    const bIdx = new Map(B.date.map((x, i) => [x, i])), rel = (i0, i1) => { const b0 = bIdx.get(E.date[i0]), b1 = bIdx.get(E.date[i1]); return b0 == null || b1 == null ? NaN : (E.c[i1] / E.c[i0] - 1) - (B.c[b1] / B.c[b0] - 1); };
+    const ev = shift => WIN.map(([nm, a, b]) => { const P = []; keys.forEach((key, j) => { const m = +key.slice(5, 7) - 1; if (![2, 5, 8, 11].includes(m) || key === curM || j < 3) return;
+        const iD = ME.get(key) - shift, iSt = ME.get(keys[j - 3]) - shift, i21 = iD - 21; if (iSt < 0 || i21 <= iSt || iD + 11 >= E.c.length) return;
+        const x = rel(iSt, i21), y = rel(iD + a - 1, iD + b); if (isF(x) && isF(y)) P.push([x, y]); });
+      const r = P.length > 5 ? corr(P.map(p => p[0]), P.map(p => p[1])) : NaN; return { nm, n: P.length, r, p: isF(r) ? pCorr(r, P.length) : NaN }; });
+    const EV = ev(0), PL = ev(30);
+    const pv = p => p < 0.001 ? '<0.001' : p.toFixed(3), cell = (r, p) => `<td><span class="${r < 0 && p < 0.05 ? 'good' : r < 0 ? '' : 'bad'}">${r.toFixed(2)}</span> <span class="dim">(p ${pv(p)})</span></td>`;
+    const line = (nm, s) => `<tr><td>${nm}</td><td>${s.n}</td>${cell(s.r, s.p).replace('</td>', `<br><span class="dim">95% ${ci(s.r, s.n).map(v => v.toFixed(2)).join(' ~ ')}</span></td>`)}${cell(s.rs, s.ps)}${cell(s.rx, s.px)}<td>${sp(s.hiY, 2)}</td><td>${sp(s.loY, 2)}</td></tr>`;
+    // 판정: 보통 상관뿐 아니라 순위 상관도 음수이고 유의해야 "효과 있음" (극단값 몇 개가 만든 결과를 걸러냄)
+    const pass = s => s.r < 0 && s.p < 0.05 && s.rs < 0 && s.ps < 0.05;
+    const why = s => s.r < 0 && s.p < 0.05 && !(s.rs < 0 && s.ps < 0.05) ? ' — 보통 상관은 유의하지만 순위 상관은 아니어서, 극단적인 몇 기간이 만든 결과로 봅니다'
+      : !(s.r < 0 && s.p < 0.05) && s.rs < 0 && s.ps < 0.05 ? ' — 순위 상관만 유의해 보조 근거로만 봅니다' : '';
+    S.qVal = { date: new Date().toISOString().slice(0, 10), q: pass(sQ), m: pass(sM), rq: sQ.r, pq: sQ.p, nq: sQ.n, bsym }; store.set('qVal', S.qVal); renderOverview();
+    const outTxt = s => s.out.map(p => `${p.d.slice(0, 7)}(${(p.x * 100).toFixed(0)}%p)`).join(', ');
+    $('qValOut').innerHTML = `<div style="overflow-x:auto"><table><tr><th>구분</th><th>표본</th><th>상관</th><th>순위 상관</th><th>극단 제외 상관</th><th>강세 1/3 → 마지막</th><th>약세 1/3 → 마지막</th></tr>${line('분기 말 (5일)', sQ)}${line('월말 (3일)', sM)}</table></div>
+      <div class="kv" style="margin-top:6px"><span class="k">분기 말</span><span>${pass(sQ) ? '<b class="good">리밸런싱 압력과 맞는 방향의 확실한 관계</b>' : '<b class="bad">통계적으로 뚜렷한 관계 없음</b>'}${why(sQ)}</span>
+        <span class="k">월말</span><span>${pass(sM) ? '<b class="good">확실한 관계</b>' : '<b class="bad">뚜렷한 관계 없음</b>'}${why(sM)}</span>
+        <span class="k">제외한 극단</span><span>분기 말 ${sQ.out.length}개: ${outTxt(sQ)} · 월말 ${sM.out.length}개: ${outTxt(sM)}</span>
+        <span class="k">마감 뒤 반등</span><span>분기 말 상관 ${isF(sQ.r2) ? sQ.r2.toFixed(2) : '-'} · 월말 ${isF(sM.r2) ? sM.r2.toFixed(2) : '-'} (압력이 일시적이었다면 양수)</span></div>
+      <div class="btH" style="margin-top:8px;font-weight:700">사건 연구: 분기 말 전후 어느 구간에 압력이 나타나나</div>
+      <div style="overflow-x:auto"><table><tr><th>구간</th><th>분기 말 (표본 · 상관 · p)</th><th>위약: 30거래일 전으로 옮김</th></tr>${EV.map((e, k) => `<tr><td>${e.nm}</td><td>${e.n} · ${isF(e.r) ? e.r.toFixed(2) : '-'} <span class="dim">(p ${isF(e.p) ? pv(e.p) : '-'})</span></td><td>${PL[k].n} · ${isF(PL[k].r) ? PL[k].r.toFixed(2) : '-'} <span class="dim">(p ${isF(PL[k].p) ? pv(PL[k].p) : '-'})</span></td></tr>`).join('')}</table></div>
+      <div class="dim">가로값은 각 구간이 시작되기 전(D-21까지)의 분기 누적 "주식 − 채권"이라 미래 정보를 쓰지 않습니다. 리밸런싱 압력이 있다면 D 이전 구간에서 음수, D 이후(되돌림)에서 양수가 나와야 하고, <b>위약 열(분기 말이 아닌 시점)보다 뚜렷해야</b> 분기 말 고유의 효과로 볼 수 있습니다. 5개 구간을 함께 보므로 p 0.05 하나쯤은 우연으로도 나옵니다.</div>
+      <div class="dim" style="margin-top:4px"><b>검정 방식</b>: 귀무가설 "상관 없음", 대립가설 "음의 상관"(리밸런싱 가설이 미리 정한 방향)의 <b>단측 검정</b>, 유의수준 0.05, 정규 근사. 양측 기준이면 p가 약 두 배입니다. 여러 구간·지표를 함께 보므로 다중 검정 보정은 하지 않았고, 그만큼 엄격하게 해석해야 합니다. 기간: ${per === 'long' ? '2000년부터' : '최근 10년'} (${E.date[0]} ~ ${E.date[E.date.length - 1]}).</div>
+      <div class="dim" style="margin-top:4px">판정 기준(미리 고정): 보통 상관과 순위 상관이 <b>모두</b> 음수이고 p &lt; 0.05. 순위 상관은 값 대신 순서로 계산해 극단적인 몇 기간에 덜 흔들립니다. "극단 제외"는 마감 전 주식−채권 차이가 가장 컸던 5%를 빼고 다시 계산한 값입니다(참고용). "강세 1/3"은 분기 중 주식이 채권보다 가장 많이 오른 기간들로, 리밸런싱 압력이 있다면 그 마지막 주 값이 음수여야 합니다. 분기 표본은 40개 안팎이라 검정력이 낮습니다. 배당 반영 수정종가, 비용 제외.</div>`;
+    drawScatter(Q, M);
+  } catch (e) { $('qValOut').innerHTML = `<div class="note fail">검증 실패: ${esc(e.message)}</div>`; }
+  $('qVal').disabled = false;
+}
+function drawScatter(Q, M){ if (!window.Chart) return; S.charts.qs && S.charts.qs.destroy();
+  S.charts.qs = new Chart($('qScatter'), { type: 'scatter', data: { datasets: [
+    { label: '월말 (3일)', data: M.map(p => ({ x: p.x * 100, y: p.y * 100 })), backgroundColor: 'rgba(147,160,180,.35)', pointRadius: 2.5 },
+    { label: '분기 말 (5일)', data: Q.map(p => ({ x: p.x * 100, y: p.y * 100, d: p.d })), backgroundColor: '#F2B33D', pointRadius: 4 }] },
+    options: chartOpts({ x: '마감 전까지 주식−채권 (%p)', y: '마지막 기간 주식−채권 (%p)' }, { tooltip: { callbacks: { label: c => `${c.raw.d || ''} 가로 ${c.raw.x.toFixed(1)} / 세로 ${c.raw.y.toFixed(2)}` } } }) }); }
+
+/* ================= 옵션 감마 (GEX) ================= */
+function nyEpoch(y, mo, d, min){ let g = Date.UTC(y, mo - 1, d, Math.floor(min / 60) + 5, min % 60); for (let i = 0; i < 2; i++){ const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', day: '2-digit' }).formatToParts(new Date(g)).forEach(x => { p[x.type] = x.value; });
+  const diff = ((+p.day !== d ? (+p.day > d ? 24 : -24) : 0) * 60 + (+p.hour * 60 + +p.minute)) - min; g -= diff * 60000; } return g; }
+// 감마 노출 계산 (딜러 포지션 부호 cs·ps, 내재변동성 배수 im) — 순감마·총감마·벽·가격별 곡선의 전환점(여러 개면 모두)
+function gexStats(rows, S0, o = {}){ const cs = o.cs ?? 1, ps = o.ps ?? -1, im = o.im ?? 1, unit = S0 * S0 * 0.01 * 100, byK = new Map(); let net = 0, gross = 0;
+  for (const r of rows){ const v = bsGamma(S0, r.K, r.T, r.iv * im) * r.oi * unit; net += v * (r.call ? cs : ps); gross += Math.abs(v); const b = byK.get(r.K) || { c: 0, p: 0 }; if (r.call) b.c += v * cs; else b.p += v * ps; byK.set(r.K, b); }
+  const near = [...byK.keys()].filter(k => Math.abs(k / S0 - 1) <= 0.08), pick = f => near.length ? near.reduce((a, k) => Math.abs(f(byK.get(k))) > Math.abs(f(byK.get(a))) ? k : a, near[0]) : null;
+  const grid = []; for (let i = -20; i <= 20; i++) grid.push(S0 * (1 + i * 0.005));
+  const cv = grid.map(x => { let t = 0; const u = x * x * 0.01 * 100; for (const r of rows) t += bsGamma(x, r.K, r.T, r.iv * im) * r.oi * u * (r.call ? cs : ps); return t; }), zeros = [];
+  for (let i = 1; i < grid.length; i++) if (Math.sign(cv[i]) !== Math.sign(cv[i - 1]) && cv[i] !== 0) zeros.push(grid[i - 1] + (grid[i] - grid[i - 1]) * (-cv[i - 1]) / (cv[i] - cv[i - 1]));
+  const zero = zeros.length ? zeros.reduce((a, z) => Math.abs(z - S0) < Math.abs(a - S0) ? z : a, zeros[0]) : NaN;
+  return { net, gross, ratio: gross ? net / gross : NaN, callWall: pick(b => b.c), putWall: pick(b => b.p), zero, zeros }; }
+function nyClock(){ const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; }); return `${p.month}-${p.day} ${p.hour}:${p.minute} ET`; }
+const stdRoot = (root, sym) => { const b = sym.replace(/^_/, ''); return root === b || root === b + 'W' || root === b + 'P'; };   // 표준 계약만 (조정 계약·특수 계열 제외)
+// 블랙-숄즈 감마 (배당 0, 금리 4%)
+const bsGamma = (S0, K, T, iv, r = 0.04) => { if (!(T > 0 && iv > 0)) return 0; const v = iv * Math.sqrt(T), d1 = (Math.log(S0 / K) + (r + iv * iv / 2) * T) / v; return Math.exp(-d1 * d1 / 2) / Math.sqrt(2 * Math.PI) / (S0 * v); };
+async function loadGex(){
+  const sym = $('gSym').value, maxD = +$('gExp').value; $('gLoad').disabled = true; $('gBar').style.width = '15%'; $('gOut').textContent = '옵션체인 불러오는 중 (몇 MB, 수 초 걸릴 수 있음)...';
+  try { const j = await fetchJSON(viaProxy(`https://cdn.cboe.com/api/global/delayed_quotes/options/${sym}.json`), 30000); $('gBar').style.width = '70%';
+    const d = j && j.data; if (!d || !Array.isArray(d.options)) throw new Error('옵션체인 형식이 예상과 다릅니다');
+    const S0 = +(d.current_price || d.close || d.prev_day_close); if (!(S0 > 0)) throw new Error('기초자산 가격 없음');
+    const now = Date.now(), all = []; let zeroOI = 0;
+    for (const o of d.options){ const m = /^([A-Z0-9_]+?)(\d{6})([CP])(\d{8})$/.exec(o.option || ''); if (!m) continue;
+      // 만기 시각: 뉴욕 현지 기준. SPX(주간물 아닌 월물)는 오전 정산이라 만기일 개장(9:30) 시점, 나머지는 16:00
+      const amSettled = m[1] === 'SPX' || m[1] === 'NDX', ex = nyEpoch(2000 + +m[2].slice(0, 2), +m[2].slice(2, 4), +m[2].slice(4, 6), amSettled ? 570 : 960), days = (ex - now) / 864e5;
+      if (days <= 0 || days > maxD) continue;   // 이미 만기·정산된 계약은 제외
+      const K = +m[4] / 1000, oi = +o.open_interest || 0, iv = +o.iv || 0; if (!(oi > 0)){ zeroOI++; continue; }
+      const T = Math.max(days, 1 / 24) / 365, gObs = isF(+o.gamma) && +o.gamma > 0 ? +o.gamma : NaN;
+      all.push({ K, call: m[3] === 'C', oi, iv, T, days, g: bsGamma(S0, K, T, iv), gObs, std: stdRoot(m[1], sym) }); }   // 순감마·곡선 모두 같은 모형 감마(g)로, 제공 감마(gObs)는 비교용
+    const rows = all.some(r => r.std) ? all.filter(r => r.std) : all;   // 표준 계약이 있으면 그것만
+    if (!rows.length) throw new Error('조건에 맞는 계약이 없습니다');
+    const unit = S0 * S0 * 0.01 * 100, byK = new Map();   // 감마 × 미결제 × 100주 × S² × 1% = 지수 1% 이동 때 헤지 금액($)
+    let tot = 0, totObs = 0, nObs = 0; const noIV = rows.filter(r => !(r.iv > 0)).length;
+    for (const r of rows) if (isF(r.gObs)){ totObs += r.gObs * r.oi * unit * (r.call ? 1 : -1); nObs++; }
+    for (const r of rows){ const v = r.g * r.oi * unit * (r.call ? 1 : -1); tot += v; const b = byK.get(r.K) || { c: 0, p: 0 }; if (r.call) b.c += v; else b.p += v; byK.set(r.K, b); }
+    const ks = [...byK.keys()].sort((a, b) => a - b), near = ks.filter(k => Math.abs(k / S0 - 1) <= 0.08);
+    const callWall = near.reduce((a, k) => byK.get(k).c > (a ? byK.get(a).c : -1) ? k : a, null), putWall = near.reduce((a, k) => byK.get(k).p < (a ? byK.get(a).p : 1) ? k : a, null);
+    const grid = []; for (let i = -40; i <= 40; i++) grid.push(S0 * (1 + i * 0.0025));   // ±10%
+    const curve = grid.map(x => { let s = 0; const u = x * x * 0.01 * 100; for (const r of rows) s += bsGamma(x, r.K, r.T, r.iv) * r.oi * u * (r.call ? 1 : -1); return s; });
+    let zero = NaN; for (let i = 1; i < grid.length; i++) if (Math.sign(curve[i]) !== Math.sign(curve[i - 1])){ const z = grid[i - 1] + (grid[i] - grid[i - 1]) * (-curve[i - 1]) / (curve[i] - curve[i - 1]); if (!isF(zero) || Math.abs(z - S0) < Math.abs(zero - S0)) zero = z; }
+    // 만기별 · 딜러 가정별 · 변동성 충격별로 같은 계산을 다시
+    const B4 = [['0DTE (오늘 만기)', r => r.days < 1], ['1~7일', r => r.days >= 1 && r.days <= 7], ['8~30일', r => r.days > 7 && r.days <= 30], ['31일 이상', r => r.days > 30]].map(([nm, f]) => [nm, rows.filter(f)]).filter(([, rs]) => rs.length);
+    const buckets = B4.map(([nm, rs]) => Object.assign({ nm, n: rs.length }, gexStats(rs, S0)));
+    const scen = [['기본: 콜 딜러 매수 · 풋 딜러 매도', { cs: 1, ps: -1 }], ['콜의 절반만 딜러 매수', { cs: 0.5, ps: -1 }], ['풋의 절반만 딜러 매도', { cs: 1, ps: -0.5 }], ['반대: 콜 매도 · 풋 매수', { cs: -1, ps: 1 }], ['IV 20% 하락 (기본 가정)', { im: 0.8 }], ['IV 20% 상승 (기본 가정)', { im: 1.2 }]].map(([nm, o]) => Object.assign({ nm }, gexStats(rows, S0, o)));
+    const gross = rows.reduce((a, r) => a + Math.abs(r.g * r.oi * unit), 0), com = rows.filter(r => isF(r.gObs)), comM = com.reduce((a, r) => a + r.g * r.oi * unit * (r.call ? 1 : -1), 0), oiAll = rows.reduce((a, r) => a + r.oi, 0), oiNoIV = rows.filter(r => !(r.iv > 0)).reduce((a, r) => a + r.oi, 0);
+    S.gex = { sym, S0, tot, totObs, nObs, noIV, byK, near, callWall, putWall, grid, curve, zero, n: rows.length, maxD, ts: j.timestamp || '', at: nyClock(), buckets, scen, gross, comN: com.length, comM, zeroOI, oiNoIVshare: oiAll ? oiNoIV / oiAll : 0 };
+    $('gBar').style.width = '100%'; store.set('gexOK', true); renderGex(); renderOverview();
+    $('gOut').innerHTML += `<div class="dim" style="margin-top:6px">계산 기준: 순감마와 가격별 곡선 모두 같은 블랙-숄즈 감마(IV·잔존기간 기반)로 계산해, 곡선의 현재가 값과 순감마가 일치합니다. CBOE가 제공한 감마로 계산하면 ${nObs ? `${totObs >= 0 ? '+' : '-'}$${(Math.abs(totObs) / 1e9).toFixed(2)}B (계약 ${nObs}개)` : '제공 감마 없음'} · IV가 없어 감마 0으로 빠진 계약 ${noIV}개 · 데이터 시각 ${esc(S.gex.ts || '-')} (15분 지연). 만기는 뉴욕 시각 기준(SPX 월물은 오전 정산)입니다.</div>`;
+  } catch (e) { S.gex = null; store.set('gexOK', false); renderOverview();
+    $('gOut').innerHTML = `<div class="note fail">옵션체인을 불러오지 못했습니다: ${esc(e.message)}.<br>대부분 프록시가 CBOE 주소를 허용하지 않아서입니다. 함께 드린 <b>stock-proxy-worker-v2.js</b>로 프록시 워커를 바꾸면 됩니다(PC 권장). 데이터가 없을 때 가짜 숫자를 보여 주지 않습니다.</div>`; }
+  $('gLoad').disabled = false;
+}
+function renderGex(){ const G = S.gex; if (!G) return; const pos = G.tot >= 0, $2 = x => isF(x) ? x.toFixed(2) : '-';
+  const bn = x => `${x >= 0 ? '+' : '-'}$${(Math.abs(x) / 1e9).toFixed(2)}B`, $0 = x => isF(x) ? x.toFixed(0) : '-';
+  $('gOut').innerHTML = `<div class="kv"><span class="k">기준</span><span>${esc(G.sym)} ${$2(G.S0)} · 만기 ${G.maxD >= 9999 ? '전체' : G.maxD + '일 이내'} · 옵션 시리즈 ${G.n.toLocaleString()}개 (행사가·만기·콜풋 조합) · CBOE 시각 ${esc(G.ts || '-')} (시간대 미표기, 15분 지연) · 불러온 시각 ${esc(G.at || '-')}</span>
+    <span class="k">추정 순감마</span><span><b class="${pos ? 'gpos' : 'gneg'}">${bn(G.tot)}</b> / 1% 이동 → ${pos ? '<b class="gpos">기본 가정에서 플러스 감마: 변동 억제 경향</b>' : '<b class="gneg">기본 가정에서 마이너스 감마: 변동 확대 경향</b>'} <span class="dim">(주가 방향 신호가 아님)</span></span>
+    <span class="k">총감마 · 순/총</span><span>$${(G.gross / 1e9).toFixed(2)}B · ${(G.tot / G.gross * 100).toFixed(0)}% <span class="dim">— 비율이 작을수록 콜·풋이 서로 상쇄돼 부호가 가정에 더 민감</span></span>
+    <span class="k">추정 감마 전환점</span><span>${isF(G.zero) ? `${$2(G.zero)} (현재가 대비 ${sp(G.zero / G.S0 - 1)})` : '±10% 안에 없음'}</span>
+    <span class="k">콜 벽 / 풋 벽</span><span>${$2(G.callWall)} / ${$2(G.putWall)} (±8% 안에서 감마가 가장 큰 행사가 · 지지·저항이라는 근거는 약함)</span></div>
+    <div style="overflow-x:auto;margin-top:6px"><table><tr><th>만기별</th><th>시리즈</th><th>순감마</th><th>순/총</th><th>전환점</th><th>콜 벽 / 풋 벽</th></tr>${(G.buckets || []).map(b => `<tr><td>${b.nm}</td><td>${b.n}</td><td class="${b.net >= 0 ? 'gpos' : 'gneg'}">${bn(b.net)}</td><td>${(b.ratio * 100).toFixed(0)}%</td><td>${isF(b.zero) ? $2(b.zero) : '-'}</td><td>${$0(b.callWall)} / ${$0(b.putWall)}</td></tr>`).join('')}</table></div>
+    <div class="dim">당일 만기(0DTE)는 장중 감마가 급변하고, 미결제약정은 하루 한 번 갱신돼 장중 새 포지션을 반영하지 못합니다.</div>
+    <div style="overflow-x:auto;margin-top:6px"><table><tr><th>가정 시나리오</th><th>순감마</th><th>전환점</th></tr>${(G.scen || []).map(x => `<tr><td>${x.nm}</td><td class="${x.net >= 0 ? 'gpos' : 'gneg'}">${bn(x.net)}</td><td>${isF(x.zero) ? `${$2(x.zero)} (${sp(x.zero / G.S0 - 1)})` : '±10% 안에 없음'}${x.zeros && x.zeros.length > 1 ? ` <span class="dim">외 ${x.zeros.length - 1}곳</span>` : ''}</td></tr>`).join('')}</table></div>
+    <div class="dim">딜러의 실제 포지션 부호는 공개되지 않으므로 가정에 따라 부호와 전환점이 이만큼 달라질 수 있습니다. 전환점이 현재가와 가깝다면 작은 가정 차이로도 판정이 바뀝니다.</div>
+    <div class="dim" style="margin-top:4px">데이터 품질: 자체 감마와 CBOE 감마를 <b>같은 시리즈 ${G.comN}개</b>로 비교하면 ${bn(G.comM)} vs ${bn(G.totObs)} · 미결제약정 0이라 뺀 시리즈 ${G.zeroOI}개 · IV 없는 시리즈 ${G.noIV}개(미결제약정 비중 ${(G.oiNoIVshare * 100).toFixed(1)}%, 감마 0으로 빠짐)</div>
+    <div class="note">딜러의 실제 포지션은 공개되지 않아 "콜은 딜러가 산 것, 풋은 딜러가 판 것"이라는 관례적 가정으로 계산했습니다. 이 가정이 틀리면 부호가 바뀔 수 있습니다. 감마는 <b>방향보다 변동성의 크기</b>와 관련된다는 연구가 많고, 콜 벽·풋 벽이 지지·저항이 된다는 근거는 약합니다.</div>`;
+  const ks = G.near; if (!window.Chart) return;
+  S.charts.gs && S.charts.gs.destroy();
+  S.charts.gs = new Chart($('gStrike'), { type: 'bar', data: { labels: ks.map(k => k.toString()), datasets: [
+    { label: '콜', data: ks.map(k => G.byK.get(k).c / 1e6), backgroundColor: 'rgba(47,196,141,.8)', stack: 's' },
+    { label: '풋', data: ks.map(k => G.byK.get(k).p / 1e6), backgroundColor: 'rgba(240,96,93,.8)', stack: 's' }] },
+    options: chartOpts({ x: '행사가', y: '$M / 1%' }, {}, { x: { stacked: true }, y: { stacked: true } }), plugins: [vlinePlugin(G.S0, ks, '#4C8DFF')] });
+  $('gSpot').min = 0; $('gSpot').max = G.grid.length - 1; $('gSpot').value = Math.floor(G.grid.length / 2); drawCurve(); }
+function drawCurve(){ const G = S.gex; if (!G) return; const i = +$('gSpot').value, x = G.grid[i], v = G.curve[i];
+  $('gSpotTxt').textContent = `${x.toFixed(2)} (${sp(x / G.S0 - 1)})`;
+  $('gWhat').innerHTML = `가격이 ${x.toFixed(2)}라면 순감마 <b class="${v >= 0 ? 'good' : 'bad'}">${v >= 0 ? '+' : '-'}$${(Math.abs(v) / 1e9).toFixed(2)}B</b> → ${v >= 0 ? '딜러가 내릴 때 사고 오를 때 파는 쪽(변동 억제)' : '딜러가 내릴 때 팔고 오를 때 사는 쪽(변동 확대)'}. 미결제약정과 변동성은 지금 그대로라고 가정합니다.`;
+  if (!window.Chart) return; S.charts.gc && S.charts.gc.destroy();
+  S.charts.gc = new Chart($('gCurve'), { type: 'line', data: { labels: G.grid.map(g => g.toFixed(1)), datasets: [{ label: '순감마', data: G.curve.map(c => c / 1e9), borderColor: '#A98BFF', pointRadius: G.grid.map((_, k) => k === i ? 5 : 0), pointBackgroundColor: '#fff', borderWidth: 2, fill: { target: 'origin', above: 'rgba(47,196,141,.15)', below: 'rgba(240,96,93,.15)' } }] },
+    options: chartOpts({ x: '가정 가격', y: '$B / 1%' }, { legend: { display: false } }) }); }
+
+/* ================= 감마 일일 기록 ================= */
+async function loadLog(){
+  if (!S.logUrl){ $('lgOut').innerHTML = '⚙ 설정에 기록 주소(GitHub raw 주소)를 넣으면 불러옵니다.'; return null; }
+  try { const j = await fetchJSON(S.logUrl + (S.logUrl.includes('?') ? '&' : '?') + 't=' + Date.now(), 15000); if (!Array.isArray(j)) throw new Error('기록 형식이 다름');
+    S.log = j; renderOverview(); return j; }
+  catch (e) { S.log = null; $('lgOut').innerHTML = `<div class="note fail">기록을 불러오지 못했습니다: ${esc(e.message)}. 주소와 저장소 공개 여부를 확인하세요.</div>`; return null; }
+}
+const YSYM = { SPY: 'SPY', QQQ: 'QQQ', _SPX: '^GSPC' };
+async function validateLog(){
+  $('lgRun').disabled = true; $('lgOut').textContent = '불러오는 중...';
+  try { const L = S.log || await loadLog(); if (!L) return; const sym = $('gSym').value, R = L.filter(r => r.sym === sym && isF(r.net30) && !r.intraday).sort((a, b) => a.date < b.date ? -1 : 1);
+    if (!R.length){ $('lgOut').innerHTML = `${esc(sym)} 기록이 아직 없습니다. 첫 기록은 다음 거래일 장 마감 뒤에 생깁니다.`; return; }
+    const d = await daily(YSYM[sym] || sym, '2y'), idx = new Map(d.date.map((x, i) => [x, i])), lr = d.c.map((c, i) => i ? Math.log(c / d.c[i - 1]) : NaN), pts = [];
+    for (const r of R){ const i = idx.get(r.date); if (i === undefined || i + 1 >= d.c.length || i < 21) continue;
+      const rv = Math.sqrt(lr.slice(i - 19, i + 1).reduce((a, v) => a + v * v, 0) / 20), nx = Math.abs(lr[i + 1]);
+      pts.push({ date: r.date, neg: r.net30 < 0, dz: isF(r.zero30) ? (r.S0 - r.zero30) / r.S0 : NaN, rv, nx, net: r.net30 }); }
+    const days = R.length, last = R[R.length - 1];
+    let html = `<div class="kv"><span class="k">기록</span><span>${days}거래일 (${R[0].date} ~ ${last.date}) · 채점 가능 ${pts.length}일 (다음 날 가격이 있는 날)</span>
+      <span class="k">최근 기록</span><span>${last.date}: 순감마 ${last.net30 >= 0 ? '+' : '-'}$${(Math.abs(last.net30) / 1e9).toFixed(2)}B · 전환점 ${isF(last.zero30) ? last.zero30 : '-'} · 현재가 ${last.S0}</span></div>`;
+    if (pts.length < 20){ $('lgOut').innerHTML = html + `<div class="note">채점 가능한 날이 ${pts.length}일이라 아직 검증할 수 없습니다. 최소 60일(약 3개월)은 쌓여야 의미 있는 비교가 됩니다.</div>`; drawLog(pts); return; }
+    // 최근 변동성(20일)으로 다음 날 움직임을 먼저 설명하고, 남은 부분(잔차)을 감마 부호로 비교
+    const mx = mean(pts.map(p => p.rv)), my = mean(pts.map(p => p.nx)); let sxy = 0, sxx = 0; pts.forEach(p => { sxy += (p.rv - mx) * (p.nx - my); sxx += (p.rv - mx) ** 2; });
+    const b = sxx > 0 ? sxy / sxx : 0, a = my - b * mx; pts.forEach(p => { p.e = p.nx - (a + b * p.rv); });
+    const N = pts.filter(p => p.neg), P = pts.filter(p => !p.neg), vr = x => { const m = mean(x); return x.reduce((s, v) => s + (v - m) ** 2, 0) / Math.max(1, x.length - 1); };
+    const diff = mean(N.map(p => p.e)) - mean(P.map(p => p.e)), se = Math.sqrt(vr(N.map(p => p.e)) / Math.max(1, N.length) + vr(P.map(p => p.e)) / Math.max(1, P.length)), z = se > 0 ? diff / se : NaN, pv = isF(z) ? 1 - Phi(z) : NaN;
+    const enough = pts.length >= 60 && N.length >= 15 && P.length >= 15, pass = enough && diff > 0 && pv < 0.05;
+    S.gVal = { date: last.date, sym, n: pts.length, enough, pass, diff, pv }; store.set('gVal', S.gVal);
+    html += `<table style="margin-top:6px"><tr><th>다음 날 움직임 (|수익률|)</th><th>일수</th><th>평균</th><th>최근 변동성 뺀 차이</th></tr>
+      <tr><td class="bad">마이너스 감마 다음 날</td><td>${N.length}</td><td>${pct(mean(N.map(p => p.nx)), 2)}</td><td>${sp(mean(N.map(p => p.e)), 2)}</td></tr>
+      <tr><td class="good">플러스 감마 다음 날</td><td>${P.length}</td><td>${pct(mean(P.map(p => p.nx)), 2)}</td><td>${sp(mean(P.map(p => p.e)), 2)}</td></tr></table>
+      <div class="kv" style="margin-top:6px"><span class="k">결론</span><span>${!enough ? `<b class="warn">표본 부족</b> — 전체 60일 이상, 각 그룹 15일 이상 필요 (지금 ${pts.length}일, 마이너스 ${N.length} / 플러스 ${P.length})`
+        : pass ? `<b class="good">마이너스 감마 다음 날이 최근 변동성을 감안해도 더 크게 움직였습니다</b> (차이 ${sp(diff, 2)}p, p=${pv.toFixed(3)})` : `<b class="bad">최근 변동성을 감안하면 뚜렷한 차이가 없습니다</b> (차이 ${sp(diff, 2)}p, p=${isF(pv) ? pv.toFixed(3) : '-'})`}</span></div>
+      <div class="dim">합격 기준(미리 고정): 60일 이상 · 각 그룹 15일 이상 · 최근 20일 변동성으로 설명되고 남은 부분이 마이너스 감마 쪽에서 더 크고 p &lt; 0.05. 하루하루가 겹치지 않지만 변동성은 며칠씩 이어지므로 p값은 다소 낙관적입니다. 결과는 오늘의 해석에 반영됩니다.</div>`;
+    $('lgOut').innerHTML = html; drawLog(pts); renderOverview();
+  } catch (e) { $('lgOut').innerHTML = `<div class="note fail">검증 실패: ${esc(e.message)}</div>`; }
+  finally { $('lgRun').disabled = false; }
+}
+function drawLog(pts){ if (!window.Chart || !pts.length) return; S.charts.lg && S.charts.lg.destroy();
+  S.charts.lg = new Chart($('lgChart'), { type: 'scatter', data: { datasets: [
+    { label: '플러스 감마', data: pts.filter(p => !p.neg).map(p => ({ x: p.net / 1e9, y: p.nx * 100, d: p.date })), backgroundColor: 'rgba(47,196,141,.8)', pointRadius: 3.5 },
+    { label: '마이너스 감마', data: pts.filter(p => p.neg).map(p => ({ x: p.net / 1e9, y: p.nx * 100, d: p.date })), backgroundColor: 'rgba(240,96,93,.85)', pointRadius: 3.5 }] },
+    options: chartOpts({ x: '그날 순감마 ($B / 1%)', y: '다음 날 |수익률| (%)' }, { tooltip: { callbacks: { label: c => `${c.raw.d}: 감마 ${c.raw.x.toFixed(2)}B → 다음 날 ${c.raw.y.toFixed(2)}%` } } }) }); }
+$('lgRun').onclick = validateLog;
+
+/* ================= 지수 편입 ================= */
+function calcIndex(){ const pass = (+$('iPass').value || 0) / 100, cap = +$('iCap').value || 0, fl = (+$('iFloat').value || 0) / 100, adv = +$('iAdv').value || 0;
+  const demand = cap * 1000 * fl * pass, days = adv > 0 ? demand / adv : NaN;
+  $('iCalc').innerHTML = `<div class="kv"><span class="k">패시브 매수 수요</span><span><b>${money(demand, 'M')}</b> = 시총 × 유동비율 × 패시브 보유 비율</span>
+    <span class="k">거래대금 대비</span><span><b class="${days > 5 ? 'warn' : ''}">${isF(days) ? days.toFixed(1) : '-'}일치</b> ${days > 5 ? '(평소 거래량에 비해 매우 큼 → 효력일 종가 거래량 급증 가능)' : ''}</span></div>
+    <div class="dim" style="margin-top:4px">패시브 보유 비율은 지수를 그대로 따라 사는 자금이 그 종목 유동주식의 몇 %를 갖게 되는지에 대한 대략적인 가정입니다. 지수마다·시기마다 다르니 직접 바꿔 보세요.</div>`; renderOverview(); }
+$('iIdx').onchange = () => { $('iPass').value = Math.round(+$('iIdx').value * 100); calcIndex(); };
+['iPass', 'iCap', 'iFloat', 'iAdv'].forEach(id => $(id).addEventListener('input', calcIndex));
+// 예시 사례 (S&P 500 편입). 날짜는 S&P 다우존스 지수 보도자료로 한 번 더 확인하세요.
+const EX_EVENTS = [{ sym: 'PLTR', type: 'add', ann: '2024-09-06', eff: '2024-09-20' }, { sym: 'DELL', type: 'add', ann: '2024-09-06', eff: '2024-09-20' },
+  { sym: 'HOOD', type: 'add', ann: '2025-09-05', eff: '2025-09-19' }, { sym: 'APP', type: 'add', ann: '2025-09-05', eff: '2025-09-19' }];
+function renderEvents(res){ const L = S.events;
+  if (!L.length){ $('eOut').innerHTML = '아직 사례가 없습니다. 직접 추가하거나 "예시 사례 불러오기"를 누르세요.'; return; }
+  $('eOut').innerHTML = `<table><tr><th>사례</th><th>공지→매수일</th><th>매수일→+5일</th><th>+10일</th><th>거래량</th><th></th></tr>${L.map((e, i) => { const r = res && res[i];
+    const c = v => isF(v) ? `<span class="${v >= 0 ? 'good' : 'bad'}">${sp(v)}</span>` : '-';
+    return `<tr><td><b>${esc(e.sym)}</b> ${e.type === 'add' ? '편입' : '퇴출'}<br><span class="dim">${e.ann} → ${e.eff}</span></td><td>${r ? c(r.a) : '-'}</td><td>${r ? c(r.b5) : '-'}</td><td>${r ? c(r.b10) : '-'}</td><td>${r && isF(r.vx) ? r.vx.toFixed(1) + '배' : '-'}</td>
+      <td><button data-del="${i}" style="height:26px;padding:0 8px;font-size:11px">삭제</button></td></tr>`; }).join('')}</table>
+    ${res ? (() => { const ok = res.filter(Boolean), m = k => mean(ok.map(r => r[k]).filter(isF)); return `<div class="kv" style="margin-top:6px"><span class="k">평균 (${ok.length}건)</span><span>공지→매수일 ${sp(m('a'))} · 매수일 뒤 5일 ${sp(m('b5'))} · 10일 ${sp(m('b10'))}</span></div>
+      <div class="dim">모두 SPY 대비 초과수익. 공지가 장 마감 후라고 보고 공지일 종가에서 시작합니다. 거래량은 매수일 거래량 ÷ 그 전 20일 평균. 매수일 뒤 수익이 마이너스로 되돌아가면 "패시브 매수로 만든 단기 고점" 이야기와 맞습니다. 사례가 적으면 우연일 수 있습니다.</div>`; })() : ''}`; }
+async function runEvents(){ const L = S.events; if (!L.length) return; $('eRun').disabled = true; const res = []; let done = 0;
+  try { const spy = await daily('SPY', '5y');
+    for (const e of L){ try { const d = await daily(e.sym, '5y'), ia = idxOnOrBefore(d.date, e.ann), ie = idxOnOrBefore(d.date, e.eff), sa = idxOnOrBefore(spy.date, e.ann), se = idxOnOrBefore(spy.date, e.eff);
+        if (ia < 0 || ie <= ia) throw new Error('날짜 범위');
+        const ar = (i0, i1, s0, s1) => i1 < d.c.length && s1 < spy.c.length ? (d.c[i1] / d.c[i0]) - (spy.c[s1] / spy.c[s0]) : NaN;
+        const v20 = d.v.slice(Math.max(0, ie - 20), ie), vx = v20.length ? d.v[ie] / mean(v20) : NaN;
+        const path = []; for (let k = -5; k <= (ie - ia) + 10; k++){ const i = ia + k, s = sa + k; if (i < 0 || s < 0 || i >= d.c.length || s >= spy.c.length) continue; path.push({ k, v: (d.c[i] / d.c[ia]) - (spy.c[s] / spy.c[sa]), eff: i === ie }); }
+        res.push({ a: ar(ia, ie, sa, se), b5: ar(ie, ie + 5, se, se + 5), b10: ar(ie, ie + 10, se, se + 10), vx, path, off: ie - ia }); } catch (er) { res.push(null); }
+      done++; $('eBar').style.width = (done / L.length * 100) + '%'; }
+    renderEvents(res); drawEvents(res);
+  } catch (e) { $('eOut').innerHTML = `<div class="note fail">불러오지 못했습니다: ${esc(e.message)}</div>`; }
+  $('eRun').disabled = false; }
+function drawEvents(res){ if (!window.Chart) return; S.charts.ev && S.charts.ev.destroy(); const cols = ['#4C8DFF', '#2FC48D', '#F2B33D', '#A98BFF', '#F0605D', '#93A0B4'];
+  S.charts.ev = new Chart($('eChart'), { type: 'line', data: { datasets: res.map((r, i) => r && { label: S.events[i].sym, data: r.path.map(p => ({ x: p.k, y: p.v * 100 })), borderColor: cols[i % cols.length], pointRadius: r.path.map(p => p.eff ? 4 : 0), borderWidth: 1.6, tension: 0.2 }).filter(Boolean) },
+    options: chartOpts({ x: '공지일부터 거래일', y: 'SPY 대비 누적 초과수익 (%)' }, {}, { x: { type: 'linear' } }) }); }
+$('eAdd').onclick = () => { const sym = $('eSym').value.trim().toUpperCase(), ann = $('eAnn').value, eff = $('eEff').value;
+  if (!sym || !ann || !eff || eff <= ann){ alert('티커, 공지일, 패시브 매수일(공지일 뒤)을 넣어 주세요.'); return; }
+  S.events.push({ sym, type: $('eType').value, ann, eff }); store.set('events', S.events); renderEvents(); renderOverview(); };
+$('eEx').onclick = () => { EX_EVENTS.forEach(x => { if (!S.events.some(e => e.sym === x.sym && e.ann === x.ann)) S.events.push(Object.assign({}, x)); }); store.set('events', S.events); renderEvents(); renderOverview(); };
+$('eOut').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; S.events.splice(+b.dataset.del, 1); store.set('events', S.events); renderEvents(); renderOverview(); });
+$('eRun').onclick = runEvents;
+
+/* ================= 오늘의 해석 (규칙 기반 자동 설명) ================= */
+const CAL_TIP = {
+  '분기 동시 만기 (트리플 위칭)': '장 마감 무렵 지수 리밸런싱·만기 물량이 몰려 거래량이 크게 늘 수 있습니다. 종가 주문이나 종가 기준 손절은 체결가가 튈 수 있고, 당일 매매는 평소 패턴이 잘 안 맞을 수 있습니다.',
+  '월간 옵션 만기': '만기 전후로 큰 행사가 근처에 가격이 묶이는 현상(핀닝)이 거론됩니다. 방향을 알려 주지는 않습니다.',
+  '나스닥100 연례 종목 교체': '나스닥100 편입·퇴출 종목은 이날 종가에 패시브 매매가 몰립니다.',
+  '분기 말 (마지막 거래일)': '분기 리밸런싱과 기관의 분기 결산 매매가 몰린다고 알려진 날입니다. 아래 분기 말 항목의 방향과 검증 결과를 함께 보세요.',
+  '월말': '월말 리밸런싱이 있다고 알려져 있지만 영향은 대개 작습니다.',
+  'Russell 지수 재구성': '장 마감 뒤 효력이라 그날 종가에 편입·퇴출 종목의 패시브 매매가 크게 몰립니다(2026년부터 6월·12월 연 2회).'
+};
+function renderToday(){
+  const el = $('today'), lines = [], ev = calendar(), soon = ev.filter(e => e.n <= 5), q = S.q, G = S.gex, V = S.qVal; let risk = 0;
+  const L = (ic, html) => lines.push(`<span class="ic">${ic}</span><span>${html}</span>`);
+  // 1) 달력
+  if (soon.length){ soon.forEach(e => { if (/동시 만기|분기 말/.test(e.nm) && e.n <= 2) risk = Math.max(risk, 2); else risk = Math.max(risk, 1);
+      L('📅', `<b style="color:${e.col}">${e.n === 0 ? '오늘' : 'D-' + e.n} ${e.nm}</b> (${ymd(e.dt)}) — ${CAL_TIP[e.nm] || ''}`); }); }
+  else { const nx = ev[0]; L('📅', `앞으로 5거래일 안에 특별한 기계적 수급 일정은 없습니다.${nx ? ` 다음은 <b>${nx.nm}</b> (${ymd(nx.dt)}, D-${nx.n}).` : ''}`); }
+  // 2) 분기 말
+  if (q){ const big = Math.abs(q.drift) >= 0.01, dir = q.drift > 0 ? '주식을 팔고 채권을 사는' : '주식을 사고 채권을 파는';
+    let t = big ? `이번 분기 SPY ${sp(q.rE)}, ${q.bsym} ${sp(q.rB)}로 60/40 비중이 ${Math.abs(q.drift * 100).toFixed(1)}%p 벗어났습니다. 분기 말(${q.qEnd}, D-${q.left})에 <b>${dir} 쪽</b> 압력이 생길 수 있습니다.`
+      : `이번 분기 주식·채권 수익률 차이가 작아(60/40 이탈 ${(q.drift * 100).toFixed(2)}%p) 분기 말 리밸런싱 압력은 크지 않을 가능성이 큽니다.`;
+    if (V) t += V.q ? ` 지난 10년 검증에서는 이 효과가 <b class="good">통계적으로 보였습니다</b>(${V.date} 기준) — 참고할 만합니다.` : ` 다만 지난 10년 검증에서는 <b class="bad">뚜렷한 효과가 없었습니다</b>(${V.date} 기준) — 크게 신경 쓰지 않아도 됩니다.`;
+    else t += ` <span class="dim">분기 말 탭의 "검증 실행"을 누르면 이 효과가 과거에 실제로 있었는지 이 해석에 반영됩니다.</span>`;
+    L('⚖️', t); }
+  else L('⚖️', '<span class="dim">분기 수익률을 불러오는 중이거나 실패했습니다.</span>');
+  // 3) 감마 (실시간이 없으면 최근 3일 안의 일일 기록 사용)
+  let G2 = G, src = '';
+  if (!G2 && S.log){ const r = S.log.filter(x => x.sym === 'SPY').sort((a, b) => a.date < b.date ? 1 : -1)[0];
+    if (r && (nyToday() - new Date(r.date + 'T00:00:00Z')) / 864e5 <= 4) { G2 = { sym: 'SPY', S0: r.S0, tot: r.net30, zero: isF(r.zero30) ? r.zero30 : NaN }; src = ` <span class="dim">(일일 기록 ${r.date} 기준)</span>`; } }
+  const gv = S.gVal, gvTxt = gv && gv.enough ? (gv.pass ? ` 지금까지의 기록 검증(${gv.n}일)에서는 <b class="good">실제로 마이너스 감마 다음 날 더 크게 움직였습니다</b>.` : ` 다만 기록 검증(${gv.n}일)에서는 <b class="bad">감마에 따른 뚜렷한 차이가 없었습니다</b>.`) : '';
+  if (G2){ const G = G2; const dz = isF(G.zero) ? (G.S0 - G.zero) / G.S0 : NaN, neg = G.tot < 0, nearZ = isF(dz) && Math.abs(dz) <= 0.01;
+    if (neg) risk = Math.max(risk, 2); else if (nearZ) risk = Math.max(risk, 1);
+    L('🛡️', neg ? `${esc(G.sym)} 옵션시장은 <b class="bad">마이너스 감마</b>입니다. 딜러 헤지가 움직임을 키우는 쪽이라 평소보다 크게 출렁일 수 있습니다(방향은 알 수 없음).`
+      : nearZ ? `${esc(G.sym)}는 플러스 감마지만 <b class="warn">전환점(${G.zero.toFixed(2)})에서 ${Math.abs(dz * 100).toFixed(1)}%밖에 떨어져 있지 않아</b>, 조금만 내려도 변동이 커지는 상태로 바뀔 수 있습니다.`
+      : `${esc(G.sym)} 옵션시장은 <b class="good">플러스 감마</b>입니다${isF(dz) ? `(전환점보다 ${(dz * 100).toFixed(1)}% 위)` : ''}. 딜러 헤지가 움직임을 줄이는 쪽이라 비교적 잔잔할 수 있습니다(방향은 알 수 없음).`);
+    lines[lines.length - 1] = lines[lines.length - 1].replace(/<\/span>$/, `${src}${gvTxt}</span>`); }
+  else L('🛡️', store.get('gexOK', null) === false ? '<span class="dim">감마 데이터 없음 — 프록시를 v2로 바꾼 뒤 감마 탭에서 불러오면 해석에 포함됩니다.</span>' : '<span class="dim">감마 데이터를 불러오는 중이거나 아직 불러오지 않았습니다.</span>');
+  // 4) 지수 편입
+  if (S.events.length) L('📌', `기록한 편입·퇴출 사례 ${S.events.length}건이 있습니다. 보유 종목이 편입 공지를 받으면, 효력 직전 종가에 거래량이 몰리고 그 뒤 되돌림이 나오기도 한다는 점을 사례 계산으로 확인해 보세요.`);
+  // 종합
+  const LV = [['낮음', 'var(--green)', '평소대로 판단하세요. 매수·매도 방향은 index의 결론 카드를 따릅니다.'],
+    ['보통', 'var(--amber)', '평소 계획을 유지하되, 위 날짜에는 종가 주문과 당일 매매 금액을 조심하세요.'],
+    ['높음', 'var(--red)', '평소보다 크게 움직일 수 있는 조건입니다. 새로 사는 금액을 줄이거나 손절 폭을 넓히는 쪽을 고려하세요. 방향을 알려 주는 신호는 아닙니다.']][risk];
+  el.style.borderColor = LV[1];
+  el.innerHTML = `<h2>🧭 오늘의 해석 <span class="chip" style="background:${LV[1]};color:#0B0F17">변동 주의: ${LV[0]}</span></h2>
+    <div style="font-size:13px;margin:2px 0 6px"><b>${LV[2]}</b></div>
+    <div class="tline">${lines.join('')}</div>
+    <div class="dim">미리 정한 규칙으로 자동 작성한 설명입니다(AI가 쓴 글이 아님). "변동 주의" 단계는 마이너스 감마·감마 전환점 근처·2거래일 안의 분기 만기/분기 말을 기준으로 정했고, 효과가 검증된 지표는 아닙니다. 투자 권유가 아닙니다.</div>`;
+}
+
+/* ================= 개요 ================= */
+function renderOverview(){
+  renderToday();
+  const q = S.q; $('ovQ').innerHTML = q ? `<div class="big">${q.flow >= 0 ? '주식 매수 쪽' : '주식 매도 쪽'} 압력 추정</div><div class="dim">기본 가정 ${q.flow >= 0 ? '+' : ''}${money(q.flow)} · 참여율 10~75%면 ${money(Math.min(q.lo, q.hi))} ~ ${money(Math.max(q.lo, q.hi))}</div>
+    <div class="kv" style="margin-top:4px"><span class="k">분기 누적</span><span>SPY ${sp(q.rE)} · ${q.bsym} ${sp(q.rB)}</span><span class="k">60/40 이탈</span><span>${(q.drift * 100).toFixed(2)}%p</span><span class="k">분기 말</span><span>${q.qEnd} (D-${q.left})</span></div>
+    <div class="dim">추정 금액은 가정(자산 규모·참여율)에 따라 크게 달라집니다.</div>` : '불러오는 중...';
+  const G = S.gex; $('ovG').innerHTML = G ? `<div class="big ${G.tot >= 0 ? 'gpos' : 'gneg'}">${G.tot >= 0 ? '+' : '-'}$${(Math.abs(G.tot) / 1e9).toFixed(2)}B</div>
+    <div class="kv" style="margin-top:4px"><span class="k">${esc(G.sym)}</span><span>${G.S0.toFixed(2)} · ${G.tot >= 0 ? '플러스 감마 (변동 억제 경향)' : '마이너스 감마 (변동 확대 경향)'}</span><span class="k">추정 전환점</span><span>${isF(G.zero) ? `${G.zero.toFixed(2)} (${sp(G.zero / G.S0 - 1)})` : '-'}</span></div>
+    <div class="dim">딜러 포지션 가정에 따른 추정값입니다(감마 색은 주가 상승·하락 색과 다름: 파랑 = 변동 억제, 주황 = 변동 확대). 감마 탭의 가정 시나리오에서 부호가 바뀌는지 확인하세요.</div>` : '감마 탭에서 옵션체인을 불러오면 표시됩니다.';
+  $('ovI').innerHTML = `<div class="kv"><span class="k">기록한 사례</span><span>${S.events.length}건</span></div><div class="dim" style="margin-top:4px">편입 공지는 S&amp;P 다우존스·나스닥·FTSE Russell이 발표합니다. 무료로 받을 수 있는 공식 API가 없어 사례를 직접 입력해 실제 반응을 확인하는 방식입니다.</div>`;
+  $('ovE').innerHTML = `<div class="kv"><span class="k" style="color:var(--amber)">분기 말</span><span>분기 탭의 "검증 실행"으로 지난 10년 동안 실제로 마지막 주에 주식이 약했는지 직접 확인할 수 있습니다.</span>
+    <span class="k" style="color:var(--green)">감마</span><span>마이너스 감마일 때 변동성이 커지는 경향과 만기일 행사가 근처 쏠림(핀닝)은 연구로 보고됐지만, 방향(오를지 내릴지)을 맞힌다는 근거는 약합니다.</span>
+    <span class="k" style="color:var(--blue)">지수 편입</span><span>편입 효과는 크게 줄었습니다. 실제 사례 계산으로 확인해 보세요.</span></div>`;
+}
+
+/* ================= 차트 공통 ================= */
+// 범주형 x축(행사가 목록) 위에 실제 가격 v 위치로 세로선
+const vlinePlugin = (v, keys, col) => ({ id: 'vline', afterDatasetsDraw(ch){ const xs = ch.scales.x; let j = 0; while (j < keys.length - 1 && keys[j + 1] <= v) j++;
+  const j2 = Math.min(j + 1, keys.length - 1), a = keys[j], b = keys[j2], fa = xs.getPixelForValue(j), fb = xs.getPixelForValue(j2), px = b > a ? fa + (fb - fa) * Math.min(1, Math.max(0, (v - a) / (b - a))) : fa;
+  const c = ch.ctx; c.save(); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(px, ch.chartArea.top); c.lineTo(px, ch.chartArea.bottom); c.stroke(); c.restore(); } });
+function chartOpts(ax, plugins = {}, scales = {}){
+  return { responsive: true, maintainAspectRatio: false, animation: false, plugins: Object.assign({ legend: { labels: { color: '#93A0B4', boxWidth: 10 } } }, plugins),
+    scales: { x: Object.assign({ ticks: { color: '#93A0B4', maxTicksLimit: 8 }, grid: { color: 'rgba(42,52,70,.6)' }, title: { display: true, text: ax.x, color: '#667387' } }, scales.x || {}),
+      y: Object.assign({ ticks: { color: '#93A0B4' }, grid: { color: 'rgba(42,52,70,.6)' }, title: { display: true, text: ax.y, color: '#667387' } }, scales.y || {}) } };
+}
+
+/* ================= 화면 연결 ================= */
+function showTab(t){ document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+  document.querySelectorAll('main > section').forEach(s => { s.hidden = s.id !== 'sec-' + t; }); store.set('tab', t); }
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.t));
+$('qBond').onchange = loadQuarter; $('qAum').onchange = loadQuarter; $('qPart').onchange = loadQuarter; $('qVal').onclick = validateQuarter;
+$('gLoad').onclick = loadGex; $('gSpot').oninput = drawCurve;
+$('btnSet').onclick = () => { $('setProxy').value = S.proxy; $('setLog').value = S.logUrl; $('setBg').hidden = false; }; $('setCancel').onclick = () => { $('setBg').hidden = true; };
+$('setSave').onclick = () => { S.proxy = $('setProxy').value.trim(); store.set('proxy', S.proxy); S.logUrl = $('setLog').value.trim(); store.set('logUrl', S.logUrl); S.cache = {}; $('setBg').hidden = true; loadQuarter(); loadLog(); };
+$('btnHelp').onclick = () => { $('helpBg').hidden = false; }; $('helpClose').onclick = () => { $('helpBg').hidden = true; };
+[$('setBg'), $('helpBg')].forEach(m => m.addEventListener('click', e => { if (e.target === m) m.hidden = true; }));
+if (!window.Chart) status('차트 라이브러리를 불러오지 못해 그래프 없이 숫자만 표시합니다.');
+renderCal(); calcIndex(); renderEvents(); renderOverview(); showTab(store.get('tab', 'ov'));
+loadQuarter().then(() => { if (store.get('gexOK', null) !== false) loadGex(); });   // 처음이거나 지난번에 성공했으면 감마도 자동으로
+if (S.logUrl) loadLog();
+</script>
+</body>
+</html>

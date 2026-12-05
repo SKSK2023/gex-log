@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>스윙 전략 (BNF + Qullamägi)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0B0F17;--panel:#131A26;--sunk:#0F1520;--line:#2A3446;--tx:#DCE3EE;--hi:#fff;--dim:#8A93A6;--acc:#4C8DFF;--up:#2FC48D;--dn:#F0605D;--warn:#F2B33D;--q:#B388FF;--b:#4FC3F7}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:13.5px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Noto Sans KR",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:12px 12px 30px}
+h1{font-size:19px;margin:0;color:var(--hi)}h2{font-size:15px;margin:0 0 8px;color:var(--hi)}
+.sub{margin:3px 0 0;color:var(--dim);font-size:12.5px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+button{font:inherit;font-weight:700;border-radius:8px;border:1px solid var(--line);background:var(--sunk);color:var(--tx);padding:9px 14px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #9CC2FF;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+label{font-size:12px;color:var(--dim);display:block}
+input,select{width:100%;margin-top:3px;background:var(--sunk);border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:7px 8px;font:inherit;font-size:15px}
+.prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}
+#status{font-size:12.5px;color:var(--dim);margin-top:6px}
+.dim{color:var(--dim);font-size:12px;line-height:1.55}.good{color:var(--up)}.bad{color:var(--dn)}.warn{color:var(--warn)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;white-space:nowrap}
+.t-A{background:rgba(240,96,93,.14);color:#FF9E9B}.t-B{background:rgba(79,195,247,.14);color:#8AD6FA}.t-BO{background:rgba(179,136,255,.16);color:#CDB4FF}.t-EP{background:rgba(242,179,61,.16);color:#FFD27A}
+.switch{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:8px}
+.switch div{padding:9px 10px;color:var(--dim);background:var(--sunk);font-size:12px}.switch div+div{border-left:1px solid var(--line)}
+.switch div.on{background:rgba(76,141,255,.15);color:var(--hi);box-shadow:inset 0 -3px 0 var(--acc)}.switch b{display:block;font-size:13.5px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{padding:6px 7px;border-bottom:1px solid #232C3B;text-align:right}
+table.wrap,table.wrap td,table.wrap th{white-space:normal}table.wrap td small{white-space:normal}
+@media (max-width:600px){table{font-size:11.5px}th,td{padding:5px 4px}.scroll::after{content:"← 표가 넓으면 옆으로 밀어 보세요 →";display:block;color:var(--dim);font-size:10.5px;text-align:center;margin-top:3px}}
+.gate{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;font-weight:800}.g-PASS{background:#123528;color:#7FE3B8}.g-WATCH{background:#3A2E10;color:#FFD27A}.g-FAIL{background:#3B1F24;color:#FFB4B0}.g-NONE{background:#2A3040;color:#AEB7C6}.g-FWD{background:#132A44;color:#8CC4FF}th{color:var(--dim);font-weight:600}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--panel)}
+td small{display:block;color:var(--dim);font-size:10.5px}
+.pick{border-top:1px solid #232C3B;padding:10px 0}.pick:first-child{border-top:0}
+.ph{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.sym{font-size:17px;font-weight:800;color:var(--hi)}.score{margin-left:auto;font-weight:800}
+.lv{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin-top:6px;font-size:12.5px}
+.lv div{background:var(--sunk);border-radius:6px;padding:6px 8px}.lv span{display:block;color:var(--dim);font-size:11px}
+.chartBox{position:relative;height:260px}
+details summary{cursor:pointer;font-weight:700;color:var(--hi)}details[open] summary{margin-bottom:8px}
+.note{border-left:3px solid var(--warn);background:#221C10;padding:8px 10px;border-radius:0 6px 6px 0;font-size:12px;line-height:1.55}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>🔀 스윙 전략 · BNF + Qullamägi</h1>
+  <p class="sub">투매장에서는 BNF(과하게 빠진 종목의 반등), 상승장에서는 Qullamägi(강한 종목의 돌파·실적 갭)를 씁니다. 모든 규칙은 미리 고정했고, 분봉이 필요한 부분은 일봉으로 근사했습니다. 공매도는 쓰지 않습니다.</p>
+
+  <section>
+    <div class="grid">
+      <label>검증 기간<select id="per"><option value="5y">5년 (빠름)</option><option value="10y">10년 (기간 확대 · 데이터 많음)</option></select></label>
+      <label>계좌 금액 ($)<input id="acct" type="number" inputmode="decimal" step="100"></label>
+      <label>거래당 위험 (%)<input id="risk" type="number" inputmode="decimal" step="0.1" value="0.5"></label>
+      <label>동시 위험 한도 (%)<input id="cap" type="number" inputmode="decimal" step="0.5" value="3"></label>
+      <label>한 종목 최대 비중 (%)<input id="maxpos" type="number" inputmode="decimal" step="5" value="25"></label>
+      <label>거래비용 (편도 %)<input id="cost" type="number" inputmode="decimal" step="0.05" value="0.1"></label>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="pri" id="scan" style="flex:1;min-width:140px">⚡ 오늘 후보만 스캔 (빠름)</button><button id="run" style="flex:1;min-width:140px">🧪 스캔 + 전체 검증</button></div>
+    <div class="prog"><i id="pg"></i></div><div id="status">약 140종목의 일봉을 받아 오늘의 후보와 과거 검증을 함께 계산합니다. 5년 기준 1~2분.</div>
+  </section>
+
+  <section id="dashBox" style="border-width:1.5px"><h2>📋 오늘의 판단</h2><div id="dash" class="dim">"오늘 후보만 스캔"을 누르세요. 전략 검증 결과는 "전체 검증"을 한 번 돌리면 저장되어 계속 쓰입니다.</div></section>
+  <section><h2>시장 국면</h2><div id="reg" class="dim">-</div></section>
+  <section><h2>오늘의 후보 <span class="dim">(규칙에 맞는 종목 · 가격 예측 아님)</span></h2><div id="picks" class="dim">-</div></section>
+  <section><h2>📌 보유 중인 스윙 포지션 <span class="dim">(언제 팔지 규칙대로 알려 줌)</span></h2><div id="hold" class="dim">-</div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button id="hCheck" class="pri">보유 점검</button><button id="hAdd">직접 추가</button></div>
+    <div class="dim" style="margin-top:6px">후보의 "샀어요"를 누르거나 직접 추가하면, 장 마감 뒤 확정 일봉으로 규칙상 지금 해야 할 일(보유·부분 매도·전량 매도)과 걸어 둘 주문 가격을 알려 줍니다. 이 기기에만 저장됩니다.</div></section>
+  <section><h2>📡 실전 기록 (서버 · 앞으로 쌓이는 데이터)</h2><div id="fwd" class="dim">불러오는 중...</div>
+    <div class="dim" style="margin-top:6px">GitHub가 매 거래일 장 마감 뒤 이 탭과 같은 규칙(v1 네 전략 + v2)으로 신호를 저장하고, 청산 규칙대로 결과가 나오면 채점합니다. 과거 데이터를 보고 규칙을 고칠 수 없는 <b>진짜 표본 밖 기록</b>이며, v2는 오직 이 기록으로만 판정합니다. 관문 기준(거래 100건·24개월 등)에 도달하려면 시간이 걸립니다.</div></section>
+  <h2 style="margin:18px 2px 0">🔬 전략 연구실 <span class="dim" style="font-weight:400">(필요할 때만 · "전체 검증" 결과)</span></h2>
+  <section><h2>🚦 전략 검증 관문</h2><div id="gate" class="dim">-</div></section>
+  <section><h2>🧪 전략별 검증</h2><div id="val" class="dim">-</div></section>
+  <section><h2>📐 거래 특성 (국면 허용 · 청산 거래)</h2><div id="tchar" class="dim">-</div></section>
+  <section><h2>📈 합친 포트폴리오 (국면 전환 + 공통 위험 한도)</h2><div id="port" class="dim">-</div><div class="chartBox" style="margin-top:8px"><canvas id="eq"></canvas></div></section>
+  <section><h2>🔬 강건성 점검 <span class="dim">(결과가 우연·특정 설정 덕분인지)</span></h2><div id="rob" class="dim">-</div></section>
+  <section><h2>연도별 · 국면별</h2><div id="yr" class="dim">-</div></section>
+
+  <section><details><summary>📖 규칙 전체 (미리 고정)</summary><div class="dim">
+    <p><b>시장 국면 (SPY)</b>: 25일선보다 3% 이상 아래이거나 50일선 아래에서 10일 -3% 이상 → <b>투매 국면</b> · 50일선 위이고 50일선이 오르며 200일선 위 → <b>상승 국면</b> · 그 밖 → <b>중립</b>.</p>
+    <p><span class="tag t-A">BNF 이격 반등</span> 25일선보다 15% 이상 아래(또는 8% 이상 + RSI 30 이하), 거래대금 1억 달러 이상. 점수 50 이상이고 "혼자 폭락"이 아닐 때. 다음 날 시가 매수 → 25일선까지 절반에서 절반 매도, 25일선에서 나머지 매도, 최근 5일 저점 아래 손절, 최대 6거래일. <b>투매 국면</b>(또는 중립에서 점수 70 이상)에서만.</p>
+    <p><span class="tag t-B">BNF 업종 후발주</span> 업종 ETF가 10일 +3% 이상인데 4%p 이상 뒤처지고, 업종과 60일 상관 0.5 이상, 최근 거래량 동반 급락 없음. 같은 청산 방식. <b>상승·중립 국면</b>에서만.</p>
+    <p><span class="tag t-BO">Qullamägi 돌파</span> 63일 수익률이 그날 전체의 상위 15%이고 +15% 이상, 20·50일선 위, 최근 15일 고저 폭 15% 이하, 5일 ATR이 30일 ATR의 85% 이하(변동 수축), 저점 상승, 15일 고점 5% 이내. 다음 날 15일 고점 돌파 시 매수(3% 넘게 갭이면 추격 안 함), 손절은 최근 5일 저점(최대 1.5 ATR). 4거래일 뒤 종가에 3분의 1 매도하고 손절을 매수가로 올림, 이후 10일선 종가 이탈 시 다음 날 시가 청산, 최대 60거래일. <b>상승 국면</b>에서만.</p>
+    <p><span class="tag t-EP">Qullamägi 실적 갭 (EP)</span> 시가 갭 +10% 이상, 거래량 20일 평균 3배 이상, 종가가 그날 범위 위쪽 절반, 직전 6개월 -20%~+30%(횡보). 다음 날 갭 당일 고가 돌파 시 매수(5% 넘게 갭이면 추격 안 함), 손절은 갭 당일 저가(최대 1.5 ATR). 관리는 돌파와 같고 20일선 이탈로 청산. 실적 발표인지는 직접 확인. <b>상승·중립 국면</b>에서만.</p>
+    <p><b>공통 위험 관리</b>: 거래당 계획 손실 = 계좌 × 거래당 위험 ÷ (매수가 − 손절). 한 종목 비중 한도, 동시에 열린 계획 손실 합계 한도, 현금 범위 안에서만(빚 없음). 같은 날 후보가 겹치면 국면에 맞는 전략 → 점수 순.</p>
+    <p><b>원래 방법과의 차이</b>: Qullamägi는 1·3·6개월 상승률 상위 종목을 넓은 시장에서 찾고, 장 초반 분봉 범위 돌파로 진입해 그날 저가에 손절하며, 3~5일 뒤 3분의 1~절반을 팔고 종목에 따라 10·20일선으로 따라갑니다. 이 탭은 고정된 대형주 약 120개, 63일 수익률 상위 15%, 전날까지의 15일 고점 돌파, 최근 5일 저점 손절, 4거래일 뒤 3분의 1, 돌파 10일선·EP 20일선, 최대 60일로 <b>고정한 별도의 일봉 전략</b>입니다. 결과를 "Qullamägi 방법의 성공·실패"로 읽으면 안 됩니다. EP형은 재료(실적·뉴스)를 확인하지 않고, "직전 6개월 횡보"는 시작·끝 수익률과 고저 폭 60% 이하로 정한 추가 규칙입니다. 체결가가 정해진 뒤 손절폭이 1.5 ATR을 넘으면 그 거래는 하지 않습니다.</p>
+    <p><b>일봉 근사의 차이</b>: 원래 방법은 장 초반 분봉 범위 돌파와 첫 15~20분 거래량을 쓰지만, 무료 데이터로 오래 검증할 수 없어 전날 고가 돌파와 하루 거래량으로 대신했습니다. 매수 당일 손절과 목표가 같이 닿으면 손절로 처리(보수적)합니다.</p>
+  </div></details></section>
+  <div class="note">한계: 종목 목록이 지금의 대형주라 과거 성적이 좋게 나오기 쉽습니다(생존 편향). 배당·현금 이자·세금은 빠졌습니다. 두 트레이더의 성과는 본인 공개 자료이고, 이 규칙들은 그들의 실제 판단을 재현하지 않습니다. 교육·연구용이며 투자 권유가 아닙니다.</div>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id), isF = x => typeof x === 'number' && isFinite(x);
+const clip = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const pct = (x, d = 1) => isF(x) ? (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + '%' : '-';
+const usd = x => isF(x) ? '$' + (Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 0 }) : x.toFixed(2)) : '-';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ls = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+const PROXY = ls('if_proxy', 'https://stock-proxy.schoigatech.workers.dev/?url=');
+const yUrl = u => { const p = (PROXY || '').trim(); return !p ? u : p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + encodeURIComponent(u); };
+const num = (id, def) => { const v = String($(id).value).trim(); if (v === '') return def; const x = parseFloat(v); return isF(x) ? x : def; };   // 빈칸만 기본값, 0은 0
+const EARLY = new Set(['2025-07-03', '2025-11-28', '2025-12-24', '2026-11-27', '2026-12-24', '2027-11-26']);
+// 수량 (후보 화면과 포트폴리오가 같은 규칙): 계획 손실 한도와 한 종목 비중 한도 중 작은 쪽, 정수 주
+const sizeShares = (acct, riskPct, maxPos, entry, stop) => { const per = entry - stop; return acct > 0 && per > 0 ? Math.max(0, Math.floor(Math.min(riskPct * acct / per, maxPos * acct / entry))) : 0; };
+
+/* ---------- 종목 (BNF 코드의 업종 구성 그대로) ---------- */
+const SECTORS = [['XLK', '소프트웨어·하드웨어', 'AAPL MSFT ORCL CRM ADBE CSCO ACN IBM INTU NOW PLTR'], ['SMH', '반도체', 'NVDA AVGO AMD QCOM TXN AMAT MU LRCX KLAC INTC MRVL ADI'],
+  ['XLC', '커뮤니케이션', 'GOOGL META NFLX DIS TMUS VZ T CMCSA'], ['XLY', '경기소비재', 'AMZN TSLA HD MCD NKE LOW SBUX BKNG TJX CMG'], ['XLP', '필수소비재', 'WMT COST PG KO PEP PM MDLZ CL MO'],
+  ['XLV', '헬스케어', 'LLY UNH JNJ ABBV MRK PFE TMO ABT ISRG AMGN DHR BMY'], ['XLF', '금융', 'JPM BAC WFC GS MS C SCHW BLK AXP V MA'], ['XLE', '에너지', 'XOM CVX COP EOG SLB OXY MPC PSX'],
+  ['XLI', '산업재', 'GE CAT HON UNP UPS RTX LMT DE BA ETN'], ['XLU', '유틸리티', 'NEE DUK SO D AEP'], ['XLB', '소재', 'LIN FCX NEM SHW APD'], ['XLRE', '부동산', 'PLD AMT EQIX O SPG']];
+const MEM = new Map(); SECTORS.forEach(([e, , l]) => l.split(' ').forEach(s => MEM.set(s, e)));
+const STRAT = { A: ['BNF형 이격 반등', 't-A'], B: ['BNF형 업종 후발주', 't-B'], BO: ['Qullamägi형 돌파 (일봉 근사)', 't-BO'], EP: ['EP형 대량 갭 상승 (재료 미확인)', 't-EP'], A2: ['BNF형 이격 반등 v2 (반등 확인)', 't-A'] };
+// 규칙 버전 (서버 실전 기록과 같은 값). v2는 2026-12-02에 결과를 보기 전 한 번만 정의해 고정 — 과거 데이터로는 검증하지 않고 앞으로 쌓이는 기록으로만 판정
+const SWING_VER = '1.0 (2026-12-02)';
+const REG = { BNF: '투매', Q: '상승', N: '중립' };
+
+/* ---------- 데이터 ---------- */
+async function getJSON(u, ms = 20000){ const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); try { const r = await fetch(u, { cache: 'no-store', signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); } finally { clearTimeout(t); } }
+async function getDaily(sym, range){
+  let err; for (const h of ['query1', 'query2']){ try {
+    const j = await getJSON(yUrl(`https://${h}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d`)), r = j.chart.result[0], q = r.indicators.quote[0], off = r.meta.gmtoffset || 0;
+    const D = { sym, d: [], o: [], h: [], l: [], c: [], v: [] };
+    r.timestamp.forEach((t, i) => { const c = q.close[i]; if (!isF(c) || c <= 0) return; const o = isF(q.open[i]) && q.open[i] > 0 ? q.open[i] : c, day = new Date((t + off) * 1000).toISOString().slice(0, 10);
+      const row = [day, o, isF(q.high[i]) ? Math.max(q.high[i], c, o) : Math.max(c, o), isF(q.low[i]) ? Math.min(q.low[i], c, o) : Math.min(c, o), c, isF(q.volume[i]) ? q.volume[i] : 0];
+      const n = D.d.length; if (n && D.d[n - 1] === day) ['d', 'o', 'h', 'l', 'c', 'v'].forEach((k, x) => D[k][n - 1] = row[x]); else ['d', 'o', 'h', 'l', 'c', 'v'].forEach((k, x) => D[k].push(row[x])); });
+    if (D.c.length < 260) throw new Error('데이터가 짧음'); return D; } catch (e) { err = e; } }
+  throw err;
+}
+
+/* ---------- 지표 ---------- */
+const sma = (a, n) => { const o = new Array(a.length).fill(NaN); let s = 0; for (let i = 0; i < a.length; i++){ s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; } return o; };
+function rsi(c, n = 14){ const o = new Array(c.length).fill(NaN); let g = 0, l = 0; for (let i = 1; i < c.length; i++){ const ch = c[i] - c[i - 1], up = Math.max(ch, 0), dn = Math.max(-ch, 0);
+  if (i <= n){ g += up / n; l += dn / n; if (i === n) o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } } return o; }
+function atr(D, n){ const o = new Array(D.c.length).fill(NaN); let a = 0; for (let i = 1; i < D.c.length; i++){ const tr = Math.max(D.h[i] - D.l[i], Math.abs(D.h[i] - D.c[i - 1]), Math.abs(D.l[i] - D.c[i - 1]));
+  if (i <= n){ a += tr / n; if (i === n) o[i] = a; } else { a = (a * (n - 1) + tr) / n; o[i] = a; } } return o; }
+function prep(D){
+  const n = D.c.length; D.s10 = sma(D.c, 10); D.s20 = sma(D.c, 20); D.s25 = sma(D.c, 25); D.s50 = sma(D.c, 50); D.s200 = sma(D.c, 200); D.rsi = rsi(D.c);
+  D.atr = atr(D, 14); D.atr5 = atr(D, 5); D.atr30 = atr(D, 30); D.dv = sma(D.c.map((x, i) => x * D.v[i]), 20); D.v20 = sma(D.v, 20);
+  D.ret = D.c.map((x, i) => i ? x / D.c[i - 1] - 1 : 0); D.dev = D.c.map((x, i) => isF(D.s25[i]) ? x / D.s25[i] - 1 : NaN); D.idx = new Map(D.d.map((d, i) => [d, i]));
+  D.r63 = D.c.map((x, i) => i >= 63 ? x / D.c[i - 63] - 1 : NaN);
+  // 이격의 과거 백분위: 그날 이전 값만으로 (정렬 배열에 하나씩 넣으며)
+  D.devPct = new Array(n).fill(NaN); const srt = [];
+  for (let t = 25; t < n; t++){ const x = D.dev[t]; if (!isF(x)) continue; let lo = 0, hi = srt.length; while (lo < hi){ const m = (lo + hi) >> 1; if (srt[m] <= x) lo = m + 1; else hi = m; }
+    if (srt.length > 100) D.devPct[t] = lo / srt.length; srt.splice(lo, 0, x); }
+  return D;
+}
+const volX = (D, k) => k >= 1 && D.v20[k - 1] > 0 ? D.v[k] / D.v20[k - 1] : 0;
+function corr(D, E, t, n = 60){ const xs = [], ys = []; for (let k = t - n + 1; k <= t; k++){ if (k < 1) continue; const j = E.idx.get(D.d[k]); if (j == null || j < 1) continue; xs.push(D.ret[k]); ys.push(E.ret[j]); }
+  if (xs.length < n * 0.8) return NaN; const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length; let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < xs.length; i++){ const a = xs[i] - mx, b = ys[i] - my; sxy += a * b; sxx += a * a; syy += b * b; } return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN; }
+const at = (E, day) => { if (!E) return -1; const j = E.idx.get(day); return j == null ? -1 : j; };
+
+/* ---------- 시장 국면 (그날까지의 SPY만) ---------- */
+function regimeAt(M, j){ if (j < 200) return 'N'; const dev = M.dev[j], up50 = M.c[j] > M.s50[j], r10 = M.c[j] / M.c[j - 10] - 1;
+  if (dev <= -0.03 || (!up50 && r10 < -0.03)) return 'BNF'; if (up50 && M.s50[j] > M.s50[j - 10] && M.c[j] > M.s200[j]) return 'Q'; return 'N'; }
+const allowed = (s, reg, score) => s === 'A' || s === 'A2' ? reg === 'BNF' || (reg === 'N' && score >= 70) : s === 'BO' ? reg === 'Q' : reg !== 'BNF';
+
+/* ---------- 신호 (BNF 코드 규칙 그대로 + Qullamägi 일봉 근사) ---------- */
+function evalA(D, t, E, M){ if (t < 60) return null; const c = D.c[t], dev = D.dev[t], r = D.rsi[t], a = D.atr[t]; if (!isF(dev) || !isF(a)) return null;
+  const strong = dev <= -0.15; if (!strong && !(dev <= -0.08 && r <= 30)) return null; if (!(D.dv[t] >= 1e8)) return null;
+  const vx = Math.max(volX(D, t), volX(D, t - 1), volX(D, t - 2)), je = at(E, D.d[t]), jm = at(M, D.d[t]), eDev = je >= 0 ? E.dev[je] : NaN, mDev = jm >= 0 ? M.dev[jm] : NaN;
+  const herd = (isF(eDev) && eDev <= -0.04) || (isF(mDev) && mDev <= -0.03), solo = !herd && isF(eDev) && eDev > -0.02 && dev <= -0.12, rebound = D.c[t] > D.c[t - 1] && D.c[t] > D.o[t], rare = D.devPct[t] <= 0.03;
+  const score = Math.round(clip(40 * clip((-dev - 0.05) / 0.20) + (vx >= 1.5 ? 15 : 0) + (herd ? 15 : 0) + (r <= 30 ? 10 : 0) + (rebound ? 10 : 0) + (rare ? 10 : 0) - (solo ? 25 : 0), 0, 100));
+  if (score < 50 || solo) return null;
+  const lo5 = Math.min(...D.l.slice(t - 4, t + 1)); let stop = Math.min(lo5 - 0.5 * a, c - a, c * 0.97); stop = Math.max(stop, c * 0.88);
+  return { s: 'A', t, score, c, stop, t1: c + (D.s25[t] - c) / 2, t2: D.s25[t], why: `25일선 ${pct(dev)} · RSI ${r.toFixed(0)}${herd ? ' · 동반 투매' : ''}${rebound ? ' · 반등 양봉' : ''}` }; }
+// v2 (2026-12-02 고정): 이격 반등 규칙을 모두 만족하고, 신호일이 "반등 양봉"일 때만 — 종가 > 시가, 종가 > 전날 종가, 종가가 그날 범위의 위쪽 절반
+function evalA2(D, t, E, M){ const p = evalA(D, t, E, M); if (!p) return null; const rg = D.h[t] - D.l[t];
+  if (!(D.c[t] > D.o[t] && D.c[t] > D.c[t - 1] && rg > 0 && (D.c[t] - D.l[t]) / rg >= 0.5)) return null;
+  return Object.assign(p, { s: 'A2', why: p.why + ' · 반등 양봉 확인' }); }
+function evalB(D, t, E, M){ if (t < 60 || !E) return null; const je = at(E, D.d[t]); if (je < 25) return null; const eRet = E.c[je] / E.c[je - 10] - 1;
+  if (!(eRet >= 0.03 && E.c[je] > E.s25[je])) return null; const sRet = D.c[t] / D.c[t - 10] - 1, gap = eRet - sRet; if (gap < 0.04 || sRet < -0.06 || !(D.c[t] >= D.s50[t] * 0.97) || !(D.dv[t] >= 1e8)) return null;
+  const cr = corr(D, E, t, 60); if (!(cr >= 0.5)) return null; let shock = false; for (let k = t - 9; k <= t; k++) if (D.ret[k] <= -0.05 && volX(D, k) >= 2) shock = true; if (shock) return null;
+  const jm = at(M, D.d[t]), mkUp = jm >= 0 && M.c[jm] > M.s50[jm], start = D.c[t] > D.c[t - 1];
+  const score = Math.round(clip(40 * clip((gap - 0.02) / 0.08) + 20 * clip((cr - 0.4) / 0.4) + (mkUp ? 15 : 0) + (eRet >= 0.05 ? 15 : 0) + (start ? 10 : 0), 0, 100)); if (score < 50) return null;
+  const c = D.c[t], a = D.atr[t], lo5 = Math.min(...D.l.slice(t - 4, t + 1)), stop = Math.max(c * 0.92, Math.min(c - 1.2 * a, lo5 - 0.3 * a));
+  return { s: 'B', t, score, c, stop, t1: c * (1 + gap / 2), t2: c * (1 + gap), why: `${E.sym} 10일 ${pct(eRet)} vs 본인 ${pct(sRet)} · 상관 ${cr.toFixed(2)}` }; }
+function evalBO(D, t, thr){ if (t < 130) return null; const c = D.c[t], a = D.atr[t], r63 = D.r63[t];
+  if (!(c >= 10 && D.dv[t] >= 1e8 && isF(r63) && r63 >= Math.max(0.15, thr) && c > D.s20[t] && c > D.s50[t] && D.s50[t] > D.s50[t - 10])) return null;
+  const hi15 = Math.max(...D.h.slice(t - 14, t + 1)), lo15 = Math.min(...D.l.slice(t - 14, t + 1)), rng = hi15 / lo15 - 1, ratio = D.atr5[t] / D.atr30[t];
+  const lo5 = Math.min(...D.l.slice(t - 4, t + 1)), loPrev = Math.min(...D.l.slice(t - 14, t - 4));
+  if (!(rng <= 0.15 && ratio <= 0.85 && lo5 > loPrev && c >= 0.95 * hi15)) return null;
+  const trig = hi15 * 1.001, stop = Math.max(trig - 1.5 * a, lo5); if (trig - stop < 0.3 * a) return null;
+  const score = Math.round(clip(40 * clip((r63 - 0.15) / 0.35) + 20 * clip((0.85 - ratio) / 0.35) + 20 * clip((0.15 - rng) / 0.10) + 20 * clip((c / hi15 - 0.95) / 0.05), 0, 100));
+  return { s: 'BO', t, score, c, trig, stop, why: `63일 ${pct(r63, 0)} · 15일 폭 ${pct(rng, 0)} · 변동 수축 ${ratio.toFixed(2)}` }; }
+function evalEP(D, t){ if (t < 130) return null; const gap = D.o[t] / D.c[t - 1] - 1, vx = volX(D, t), rg = D.h[t] - D.l[t], cs = rg > 0 ? (D.c[t] - D.l[t]) / rg : 0, prior = D.c[t - 1] / D.c[t - 127] - 1;
+  if (!(gap >= 0.10 && vx >= 3 && cs >= 0.5 && prior >= -0.20 && prior <= 0.30 && D.dv[t - 1] >= 1e8 && D.c[t] >= 10)) return null;
+  const hi6 = Math.max(...D.h.slice(t - 126, t)), lo6 = Math.min(...D.l.slice(t - 126, t)); if (hi6 / lo6 - 1 > 0.6) return null;   // 추가 규칙: 직전 6개월 고저 폭 60% 이하 (시작·끝 가격만 비교하던 "횡보" 검사 보완)
+  const a = D.atr[t - 1] || D.atr[t], trig = D.h[t], stop = Math.max(D.l[t], trig - 1.5 * a);
+  const score = Math.round(clip(40 * clip((gap - 0.10) / 0.15) + 30 * clip((vx - 3) / 5) + 30 * clip((cs - 0.5) / 0.5), 0, 100));
+  return { s: 'EP', t, score, c: D.c[t], trig, stop, why: `갭 ${pct(gap, 0)} · 거래량 ${vx.toFixed(1)}배 · 직전 6개월 ${pct(prior, 0)}` }; }
+
+/* ---------- 거래 시뮬레이션 (신호 다음 날부터) ----------
+   모든 체결에는 시점(phase)을 붙임: open(시가) → intra(장중) → close(종가). 포트폴리오는 이 순서대로 현금을 갱신해,
+   종가에 생길 돈을 같은 날 시가·장중 매수에 쓰지 않음. 검증 마지막 날까지 안 끝난 거래는 open=true로 남겨 마지막 종가로 평가. */
+const RISK_ATR = 1.5;   // 체결 뒤 실제 손절폭이 이보다 크면(ATR 배수) 거래하지 않음 — 미리 고정
+function simBNF(D, p){ const t = p.t, n = D.c.length; if (t + 1 >= n) return null; const e = D.o[t + 1]; if (!(e > p.stop && e < p.t1 && p.t1 <= p.t2)) return null;   // 시가가 손절 이하·1차 목표 이상이면 진입 안 함
+  const ex = []; let rem = 1, half = false; const end = Math.min(t + 6, n - 1);
+  for (let k = t + 1; k <= end && rem > 1e-9; k++){
+    if (k > t + 1){   // ① 시가: 이미 알려진 가격부터 처리
+      if (D.o[k] <= p.stop){ ex.push({ k, f: rem, px: D.o[k], all: true, ph: 'open' }); rem = 0; break; }
+      if (!half && D.o[k] >= p.t1){ ex.push({ k, f: 0.5, px: D.o[k], ph: 'open' }); rem -= 0.5; half = true; }
+      if (D.o[k] >= p.t2){ ex.push({ k, f: rem, px: D.o[k], all: true, ph: 'open' }); rem = 0; break; } }
+    // ② 장중: 남은 수량만. 같은 봉에서 손절·목표가 모두 닿으면 순서를 모르므로 손절 먼저(보수적)
+    if (D.l[k] <= p.stop){ ex.push({ k, f: rem, px: p.stop, all: true, ph: 'intra' }); rem = 0; break; }
+    if (!half && D.h[k] >= p.t1){ ex.push({ k, f: 0.5, px: p.t1, ph: 'intra' }); rem -= 0.5; half = true; }
+    if (D.h[k] >= p.t2){ ex.push({ k, f: rem, px: p.t2, ph: 'intra', all: true }); rem = 0; break; }
+    if (k === t + 6){ ex.push({ k, f: rem, px: D.c[k], all: true, ph: 'close' }); rem = 0; } }
+  return { ei: t + 1, eph: 'open', entry: e, stop: p.stop, ex, open: rem > 1e-9, rem }; }
+function simQ(D, p, maKey, chase){ const t = p.t, n = D.c.length; if (t + 1 >= n) return null; const k0 = t + 1;
+  if (D.o[k0] > p.trig * (1 + chase)) return null;   // 너무 큰 갭이면 시가에 주문 취소
+  const gapIn = D.o[k0] >= p.trig, e = gapIn ? D.o[k0] : p.trig; let stop = p.stop; const a = D.atr[t];
+  if (!(e > stop) || (isF(a) && e - stop > RISK_ATR * a)) return null;   // 체결 예정가 기준으로 손절폭을 다시 확인 (시가에 알 수 있음)
+  if (!(D.h[k0] >= p.trig)) return { nofill: true, ei: k0, eph: 'intra', entry: e, stop: p.stop };   // 주문은 냈지만 돌파가 없어 체결 안 됨 — 포트폴리오는 이 주문에도 시가에 현금을 잡아 둠
+  const ex = []; let rem = 1, part = false;
+  if (D.l[k0] <= stop) return { ei: k0, eph: gapIn ? 'open' : 'intra', entry: e, stop: p.stop, ex: [{ k: k0, f: 1, px: stop, ph: 'intra', all: true }], open: false, rem: 0 };
+  for (let k = k0 + 1; k < n && rem > 1e-9; k++){
+    if (D.o[k] <= stop){ ex.push({ k, f: rem, px: D.o[k], all: true, ph: 'open' }); rem = 0; break; }
+    if (D.l[k] <= stop){ ex.push({ k, f: rem, px: stop, ph: 'intra', all: true }); rem = 0; break; }
+    if (!part && k === k0 + 4){ ex.push({ k, f: 1 / 3, px: D.c[k], ph: 'close', be: true }); rem -= 1 / 3; part = true; stop = Math.max(stop, e); }
+    if (part && D.c[k] < D[maKey][k]){ if (k + 1 < n){ ex.push({ k: k + 1, f: rem, px: D.o[k + 1], ph: 'open', all: true }); rem = 0; } break; }
+    if (k - k0 >= 60){ ex.push({ k, f: rem, px: D.c[k], all: true, ph: 'close' }); rem = 0; break; } }
+  return { ei: k0, eph: gapIn ? 'open' : 'intra', entry: e, stop: p.stop, ex, open: rem > 1e-9, rem }; }
+
+/* ---------- 실행 ---------- */
+let DATA = {}, RES = null, TOP = null, chart = null, PROVISIONAL = null;
+async function run(){
+  $('run').disabled = true; $('scan').disabled = true; try {
+  const per = $('per').value, etfs = ['SPY'].concat(SECTORS.map(s => s[0])), syms = etfs.concat([...MEM.keys()]); DATA = {}; const fail = []; let done = 0, i = 0; PROVISIONAL = null;
+  const step = () => { done++; $('pg').style.width = (done / syms.length * 85).toFixed(0) + '%'; $('status').textContent = `일봉 받는 중 ${done}/${syms.length}`; };
+  await Promise.all(Array.from({ length: 6 }, async () => { while (i < syms.length){ const s = syms[i++]; try { DATA[s] = prep(dropUnfinished(await getDaily(s, per))); } catch (e) { fail.push(s); } step(); } }));
+  if (!DATA.SPY){ $('status').innerHTML = '<span class="bad">SPY 데이터를 받지 못했습니다. 잠시 뒤 다시 시도하세요.</span>'; return; }
+  $('status').textContent = '규칙 계산·검증 중...'; await new Promise(r => setTimeout(r, 30));
+  try { compute(fail); } catch (e) { $('status').innerHTML = `<span class="bad">계산 오류: ${esc(e.message)}</span>`; }
+  $('pg').style.width = '100%'; } finally { $('run').disabled = false; $('scan').disabled = false; }
+}
+// 장이 열려 있는 날의 마지막 봉은 아직 확정되지 않았으므로 판단·검증에서 뺌
+function dropUnfinished(D){ const ny = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' })), today = `${ny.getFullYear()}-${String(ny.getMonth() + 1).padStart(2, '0')}-${String(ny.getDate()).padStart(2, '0')}`;
+  const mins = ny.getHours() * 60 + ny.getMinutes(), closeMin = EARLY.has(today) ? 13 * 60 : 16 * 60;
+  if (D.d[D.d.length - 1] === today && mins < closeMin + 5){ ['d', 'o', 'h', 'l', 'c', 'v'].forEach(k => D[k].pop()); PROVISIONAL = today; }
+  return D; }
+function compute(fail){
+  const M = DATA.SPY, dates = M.d, ND = dates.length, cost = num('cost', 0.1) / 100, stocks = [...MEM.keys()].filter(s => DATA[s]);
+  const REGS = dates.map((_, j) => regimeAt(M, j));
+  const thr = dates.map((d, j) => { const v = []; for (const s of stocks){ const D = DATA[s], k = D.idx.get(d); if (k != null && isF(D.r63[k])) v.push(D.r63[k]); } v.sort((a, b) => a - b); return v.length >= 30 ? v[Math.floor(v.length * 0.85)] : Infinity; });
+  // 같은 날·같은 비중 기준선: 거래와 같은 날 시가에 사서, 같은 날·같은 비율로 판 전체 종목 평균 (장중 체결은 그날 종가로 근사)
+  const px = (D, d, ph) => { const k = D.idx.get(d); return k == null ? NaN : ph === 'open' ? D.o[k] : D.c[k]; };
+  const base = (d0, evs) => { let s = 0, n = 0; for (const x of stocks){ const D = DATA[x], o0 = px(D, d0, 'open'); if (!(o0 > 0)) continue; let v = 0, ok = true;
+      for (const e of evs){ const p = px(D, e.d, e.ph); if (!isF(p)){ ok = false; break; } v += e.f * p / o0; } if (ok){ s += v - 1; n++; } } return n ? s / n : NaN; };
+  const all = [], orders = [];
+  for (const s of stocks){ const D = DATA[s], E = DATA[MEM.get(s)] || null, n = D.c.length, lastD = D.d[n - 1];
+    for (let t = 60; t < n - 1; t++){ const j = M.idx.get(D.d[t]); if (j == null) continue; const reg = REGS[j];
+      for (const p of [evalA(D, t, E, M), evalB(D, t, E, M), evalBO(D, t, thr[j]), evalEP(D, t)].filter(Boolean)){
+        const z = p.s === 'A' || p.s === 'B' ? simBNF(D, p) : simQ(D, p, p.s === 'BO' ? 's10' : 's20', p.s === 'BO' ? 0.03 : 0.05); if (!z) continue;
+        if (z.nofill){ orders.push({ s: p.s, sym: s, t, reg, ok: allowed(p.s, reg, p.score), score: p.score, d0: D.d[z.ei], eph: 'intra', entry: z.entry, stop: z.stop, nofill: true }); continue; }
+        const evs = z.ex.map(x => ({ d: D.d[x.k], f: x.f, px: x.px, ph: x.ph, be: !!x.be, all: !!x.all }));
+        const mark = z.open ? [{ d: lastD, f: z.rem, px: D.c[n - 1], ph: 'close', mark: true }] : [];   // 미청산분은 마지막 종가로 평가
+        const full = evs.concat(mark), gross = full.reduce((a, x) => a + x.f * x.px, 0) / z.entry - 1, r = gross - 2 * cost, R = (z.entry - z.stop) / z.entry;
+        const kEnd = z.open ? n - 1 : z.ex[z.ex.length - 1].k, mae = Math.min(...D.l.slice(z.ei, kEnd + 1)) / z.entry - 1, mfe = Math.max(...D.h.slice(z.ei, kEnd + 1)) / z.entry - 1;
+        all.push({ s: p.s, sym: s, t, reg, ok: allowed(p.s, reg, p.score), score: p.score, d0: D.d[z.ei], eph: z.eph, d1: full[full.length - 1].d, entry: z.entry, stop: z.stop,
+          ex: evs, open: z.open, gross, r, R, rm: r / R, mae, mfe, ex20: r - base(D.d[z.ei], full), mo: D.d[z.ei].slice(0, 7) }); } } }
+  // 전략별 통계용: 종목·전략마다 겹치지 않게 (앞 거래가 끝난 뒤의 신호만). 포트폴리오는 모든 신호 중에서 실제로 채택한 것만 보유
+  const nonOverlap = list => { const out = [], busy = new Map(); list.slice().sort((a, b) => a.d0 < b.d0 ? -1 : a.d0 > b.d0 ? 1 : 0).forEach(x => { const k = x.s + '|' + x.sym, until = busy.get(k);
+    if (until && x.d0 <= until) return; out.push(x); busy.set(k, x.open ? '9999' : x.d1); }); return out; };
+  const statsAll = nonOverlap(all), statsOk = nonOverlap(all.filter(x => x.ok)), stats = statsAll;
+  const jL = ND - 1, regL = REGS[jL], picks = [];
+  for (const s of stocks){ const D = DATA[s], t = D.c.length - 1; if (D.d[t] !== dates[jL]) continue; const E = DATA[MEM.get(s)] || null;
+    for (const p of [evalA(D, t, E, M), evalA2(D, t, E, M), evalB(D, t, E, M), evalBO(D, t, thr[jL]), evalEP(D, t)].filter(Boolean)) picks.push(Object.assign(p, { sym: s, ok: allowed(p.s, regL, p.score), sec: MEM.get(s) })); }
+  picks.sort((a, b) => (b.ok - a.ok) || (b.score - a.score));
+  const pool = all.concat(orders), port = portfolio(pool, dates, REGS, cost);
+  // 비용만 바꿔 다시: 거래 수익 = 비용 전 수익 − 왕복 비용 (같은 날 기준선은 비용과 무관)
+  const withCost = (list, c) => list.map(x => x.nofill ? x : Object.assign({}, x, { r: x.gross - 2 * c, rm: (x.gross - 2 * c) / x.R, ex20: x.ex20 + 2 * (cost - c) }));
+  const COSTS = [0.001, 0.002, 0.003].map(c => ({ c, ok: withCost(statsOk, c), port: Math.abs(c - cost) < 1e-12 ? port : portfolio(withCost(pool, c), dates, REGS, c) }));
+  // 위험 설정 민감도: 거래당 위험 × 동시 한도 (한 종목 비중·계좌는 현재 값)
+  const base0 = curPrm(), GRID = [0.0025, 0.005, 0.01].map(rp => [0.01, 0.02, 0.03, 0.04].map(cp => ({ rp, cp, P: portfolio(pool, dates, REGS, cost, Object.assign({}, base0, { riskPct: rp, cap: cp })) })));
+  // 표본 밖: 포트폴리오 시작일부터 기간의 앞 70%와 뒤 30%를 나눔 (미리 고정)
+  const cut = dates[210 + Math.floor((dates.length - 210) * 0.7)];
+  RES = { trades: stats, tradesOk: statsOk, all, picks, regL, port, dates, fail, M, rob: { cut, COSTS, GRID, cost } };
+  render(); checkPos();
+}
+
+/* ---------- 합친 포트폴리오: 시간 순서(시가→장중→종가)대로 현금·수량을 갱신, 정수 주식, 국면 허용 거래만 ---------- */
+const PH = { open: 0, intra: 1, close: 2 };
+const curPrm = () => ({ riskPct: num('risk', 0.5) / 100, cap: num('cap', 3) / 100, maxPos: num('maxpos', 25) / 100, acct0: num('acct', 0) > 0 ? num('acct', 0) : 10000 });
+function portfolio(all, dates, REGS, cost, prm){
+  const { riskPct, cap, maxPos, acct0 } = prm || curPrm(), START = 210;
+  const byEntry = new Map(); all.filter(x => x.ok).forEach(x => { (byEntry.get(x.d0) || byEntry.set(x.d0, []).get(x.d0)).push(x); });
+  let cash = acct0, eq = acct0, peak = acct0, mdd = 0, taken = 0, expo = 0, openEnd = 0; const open = [], path = [], pathD = [];
+  let missing = 0;
+  const sell = (P, e) => { if (e.be) P.stopNow = Math.max(P.stopNow, P.tr.entry); const q = e.all ? P.sh : Math.min(P.sh, Math.floor(P.sh0 * e.f + 1e-9)); if (q <= 0) return; cash += q * e.px * (1 - cost); P.sh -= q; };
+  const mark = (P, d, f) => { const D = DATA[P.tr.sym], k = D.idx.get(d); if (k != null && isF(D[f][k]) && D[f][k] > 0){ P.last = D[f][k]; return P.last; } missing++; return P.last; };
+  const doPhase = (d, ph) => { for (const P of open) for (const e of P.tr.ex) if (e.d === d && e.ph === ph && !e.done){ e.done = true; sell(P, e); } for (let i = open.length - 1; i >= 0; i--) if (open[i].sh <= 0) open.splice(i, 1); };
+  for (let j = START; j < dates.length; j++){ const d = dates[j];
+    doPhase(d, 'open');   // ① 시가 청산 (갭 손절·전날 신호 청산)
+    // ② 신규 주문은 모두 시가에 정함: 우선순위는 신호일(전날) 국면 기준, 수량은 시가 기준 자산으로.
+    //    장중 돌파 주문은 실제로 체결될지 모르므로 시가에 현금·위험 한도를 미리 잡아 두고, 체결된 것만 삼 (어느 것이 체결될지 미리 알고 고르지 않음)
+    let mvOpen = 0; for (const P of open) mvOpen += P.sh * mark(P, d, 'o');
+    const eqOpen = cash + mvOpen, cands = (byEntry.get(d) || []).slice().sort((a, b) => PH[a.eph] - PH[b.eph] || ((b.s === 'A' && b.reg === 'BNF') - (a.s === 'A' && a.reg === 'BNF')) || b.score - a.score || (a.sym < b.sym ? -1 : 1));
+    // 1단계: 시가 정보만으로 모든 주문의 수량을 정하고 현금·위험 한도를 예약 (나중 체결 여부는 보지 않음)
+    let avail = cash, riskLeft = cap * eqOpen - open.reduce((a, P) => a + P.sh * Math.max(0, P.tr.entry - P.stopNow), 0); const used = new Set(open.map(P => P.tr.sym)), orders = [];
+    for (const x of cands){ if (used.has(x.sym)) continue; const per = x.entry - x.stop; if (!(per > 0)) continue;
+      const sh = Math.floor(Math.max(0, Math.min(riskPct * eqOpen / per, maxPos * eqOpen / x.entry, avail / (x.entry * (1 + cost)), riskLeft / per)));
+      if (sh <= 0) continue; used.add(x.sym); avail -= sh * x.entry * (1 + cost); riskLeft -= sh * per; orders.push({ x, sh }); }
+    // 2단계: 체결된 주문만 예약금을 실제 매수로 전환 (체결 안 된 주문의 예약은 그날로 풀림)
+    for (const { x, sh } of orders){ if (x.nofill) continue;
+      cash -= sh * x.entry * (1 + cost); const tr = JSON.parse(JSON.stringify(x)); open.push({ tr, sh, sh0: sh, stopNow: x.stop, last: x.entry }); taken++;
+      for (const e of tr.ex) if (e.d === d && e.ph === 'open') e.done = true; }   // 진입 시가 이전 이벤트는 없음
+    doPhase(d, 'intra'); doPhase(d, 'close');   // ③ 장중 손절·목표 ④ 종가 부분 청산·시간 청산
+    let mv = 0; for (const P of open) mv += P.sh * mark(P, d, 'c');
+    eq = cash + mv; peak = Math.max(peak, eq); mdd = Math.min(mdd, eq / peak - 1); expo += mv / eq; path.push(eq / acct0); pathD.push(d); }
+  openEnd = open.length;
+  const M = DATA.SPY, spy = pathD.map(d => M.c[M.idx.get(d)] / M.c[M.idx.get(pathD[0])]);
+  const yrs = (Date.parse(pathD[pathD.length - 1]) - Date.parse(pathD[0])) / 3.156e10, cagr = Math.pow(eq / acct0, 1 / yrs) - 1;
+  let sp = 1, sm = 0; for (const v of spy){ sp = Math.max(sp, v); sm = Math.min(sm, v / sp - 1); }
+  const dr = path.slice(1).map((v, i) => v / path[i] - 1), mu = dr.reduce((a, v) => a + v, 0) / Math.max(1, dr.length), sd = Math.sqrt(dr.reduce((a, v) => a + (v - mu) ** 2, 0) / Math.max(1, dr.length - 1));
+  const dn = dr.filter(v => v < 0), dsd = Math.sqrt(dn.reduce((a, v) => a + v * v, 0) / Math.max(1, dr.length));
+  let under = 0, maxUnder = 0, pk2 = path[0]; for (const v of path){ if (v >= pk2){ pk2 = v; under = 0; } else maxUnder = Math.max(maxUnder, ++under); }
+  const sr = spy.slice(1).map((v, i) => v / spy[i] - 1), smu = sr.reduce((a, v) => a + v, 0) / Math.max(1, sr.length), ssd = Math.sqrt(sr.reduce((a, v) => a + (v - smu) ** 2, 0) / Math.max(1, sr.length - 1));
+  return { path, pathD, spy, cagr, mdd, cal: mdd < 0 ? cagr / -mdd : NaN, sharpe: sd > 0 ? mu / sd * Math.sqrt(252) : NaN, sortino: dsd > 0 ? mu / dsd * Math.sqrt(252) : NaN, maxUnder, dr, spySharpe: ssd > 0 ? smu / ssd * Math.sqrt(252) : NaN, taken, openEnd, acct0, missing, expo: expo / path.length, spyCagr: Math.pow(spy[spy.length - 1], 1 / yrs) - 1, spyMdd: sm, yrs };
+}
+
+/* ---------- 통계: 진입 월 단위 묶음 재표본(블록 부트스트랩)으로 초과수익 평균의 신뢰구간 ----------
+   같은 달에 몰린 거래를 한 덩어리로 다시 뽑음. 최대 60일 보유라 달이 달라도 겹치는 구간이 있어 구간은 여전히 다소 낙관적.
+   네 전략을 함께 시험하므로 한쪽 신뢰수준을 1 − 0.05/4 = 98.75%로 높임(본페로니). */
+const ALPHA = 0.05 / 4;
+function boot(trades, B = 2000){ const byM = new Map(); trades.forEach(x => { (byM.get(x.mo) || byM.set(x.mo, []).get(x.mo)).push(x.ex20); }); const G = [...byM.values()]; if (G.length < 2) return { lo: NaN, hi: NaN, le: NaN, m: G.length };
+  let s = 12345; const U = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, means = [];
+  for (let b = 0; b < B; b++){ let sum = 0, n = 0; for (let i = 0; i < G.length; i++){ const g = G[Math.floor(U() * G.length)]; for (const v of g){ sum += v; n++; } } means.push(sum / n); }
+  means.sort((a, b) => a - b); const q = p => means[Math.min(B - 1, Math.max(0, Math.floor(p * B)))];
+  return { lo: q(ALPHA), hi: q(1 - 0.05), le: means.filter(v => v <= 0).length / B, m: G.length }; }
+function stat(a){ if (!a.length) return null; const cl = a.filter(x => !x.open), mean = v => v.length ? v.reduce((x, y) => x + y, 0) / v.length : NaN;
+  const r = cl.map(x => x.r), gp = r.filter(x => x > 0).reduce((x, y) => x + y, 0), gl = -r.filter(x => x < 0).reduce((x, y) => x + y, 0), bt = boot(a);
+  return { n: a.length, nOpen: a.length - cl.length, win: cl.length ? r.filter(x => x > 0).length / cl.length : NaN, avg: mean(a.map(x => x.r)), ex: mean(a.map(x => x.ex20)), rm: mean(a.map(x => x.rm)),
+    pf: gl > 0 ? gp / gl : Infinity, hold: mean(cl.map(x => DATA[x.sym].idx.get(x.d1) - DATA[x.sym].idx.get(x.d0) + 1)), lo: bt.lo, hi: bt.hi, le: bt.le, m: bt.m }; }
+// 합격 기준 (미리 고정): 국면 허용 거래 40건·12개월 이상 · 같은 날 기준선 대비 초과수익의 하한(98.75%, 월 단위 재표본) > 0 · 청산 거래 손익비 1.1 이상
+const passOf = st => !st ? '-' : st.n < 40 || st.m < 12 ? '<span class="dim">표본 부족</span>' : st.lo > 0 && st.pf >= 1.1 ? '<b class="good">합격</b>' : '<b class="bad">불합격</b>';
+
+/* ---------- 화면 ---------- */
+// 몬테카를로 낙폭: 하루 수익률을 20일 묶음으로 다시 섞어 같은 길이의 경로 500개 → 최대 낙폭 분포 (미래 예측이 아니라 "운에 따라 얼마나 달라질 수 있나")
+function mcDD(dr, sims = 500, B = 20){ if (!dr || dr.length < 60) return null; let s = 777; const U = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, out = [];
+  for (let k = 0; k < sims; k++){ let v = 1, pk = 1, m = 0, n = 0; while (n < dr.length){ const st = Math.floor(U() * (dr.length - B)); for (let i = 0; i < B && n < dr.length; i++, n++){ v *= 1 + dr[st + i]; pk = Math.max(pk, v); m = Math.min(m, v / pk - 1); } } out.push(m); }
+  out.sort((a, b) => a - b); return { p50: out[Math.floor(sims * 0.5)], p95: out[Math.floor(sims * 0.05)] }; }
+function seg(P, from, to){   // 포트폴리오 경로의 일부 구간 연평균·최대 낙폭
+  const a = P.pathD.findIndex(d => d >= from), b = to ? P.pathD.findIndex(d => d >= to) : P.path.length; const i0 = a < 0 ? 0 : a, i1 = b < 0 ? P.path.length : b; if (i1 - i0 < 20) return null;
+  let pk = P.path[i0], m = 0; for (let i = i0; i < i1; i++){ pk = Math.max(pk, P.path[i]); m = Math.min(m, P.path[i] / pk - 1); }
+  const yrs = (Date.parse(P.pathD[i1 - 1]) - Date.parse(P.pathD[i0])) / 3.156e10; return { cagr: Math.pow(P.path[i1 - 1] / P.path[i0], 1 / yrs) - 1, mdd: m }; }
+// 전략 검증 관문 (미리 고정): 모두 충족 → PASS, 거래 100건·24개월 미만 → WATCH(표본 부족·모의 추적), 그 밖 → FAIL
+const GATE_RULES = '거래 100건·24개월 이상 · 손익비 1.3 이상 · 거래당 기대값 플러스 · 같은 날 대비 신뢰구간 하한 > 0 · 뒤 30% 같은 날 대비 플러스 · 비용 편도 0.2%에서도 같은 날 대비 플러스';
+function gateOf(k){ const ok = RES.tradesOk.filter(x => x.s === k), st = stat(ok), mean = v => v.length ? v.reduce((a, x) => a + x, 0) / v.length : NaN;
+  if (!st) return { g: 'WATCH', why: ['신호 없음'], n: 0 };
+  const c2 = RES.rob.COSTS.find(x => Math.abs(x.c - 0.002) < 1e-9), ex2 = c2 ? mean(c2.ok.filter(x => x.s === k).map(x => x.ex20)) : NaN, back = ok.filter(x => x.d0 >= RES.rob.cut), exB = mean(back.map(x => x.ex20)), expc = mean(ok.map(x => x.r));
+  const checks = [['거래 100건 이상', st.n >= 100], ['24개월 이상', st.m >= 24], ['손익비 1.3 이상', st.pf >= 1.3], ['거래당 기대값 플러스', expc > 0], ['신뢰구간 하한 > 0', st.lo > 0], ['뒤 30% 플러스', back.length >= 10 && exB > 0], ['비용 0.2%에서도 플러스', ex2 > 0]];
+  const miss = checks.filter(c => !c[1]).map(c => c[0]), short = st.n < 100 || st.m < 24;
+  return { g: !miss.length ? 'PASS' : short ? 'WATCH' : 'FAIL', why: miss, n: st.n, ex: st.ex, pf: st.pf }; }
+function renderGate(){
+  const G = {}; ['A', 'B', 'BO', 'EP'].forEach(k => { G[k] = gateOf(k); });
+  localStorage.setItem('swing_gate', JSON.stringify({ at: new Date().toISOString().slice(0, 10), per: $('per').value, cost: num('cost', 0.1), G }));
+  $('gate').innerHTML = `<div class="scroll"><table class="wrap"><tr><th>전략</th><th>판정</th><th>못 넘은 기준</th></tr>${['A', 'B', 'BO', 'EP'].map(k => `<tr><td><span class="tag ${STRAT[k][1]}">${STRAT[k][0]}</span><small>${G[k].n}건 · 같은 날 대비 ${pct(G[k].ex, 2)} · 손익비 ${isF(G[k].pf) ? G[k].pf.toFixed(2) : '-'}</small></td><td><span class="gate g-${G[k].g}">${{ PASS: '🟢 PASS', WATCH: '🟡 WATCH', FAIL: '🔴 FAIL' }[G[k].g]}</span></td><td style="text-align:left">${G[k].why.length ? esc(G[k].why.join(', ')) : '없음'}</td></tr>`).join('')}</table></div>
+    <div class="dim">기준(미리 고정): ${GATE_RULES}. <b>PASS</b> 전략의 후보만 매매용으로, <b>WATCH</b>(표본 부족)는 모의 추적용, <b>FAIL</b>은 관찰용으로 표시합니다. 이 판정은 저장되어 "오늘 후보만 스캔"에서도 쓰이며, 검증 기간·비용 설정이 바뀌면 다시 돌려 주세요. 기준을 결과에 맞춰 바꾸면 관문의 의미가 사라집니다.</div>`;
+}
+function renderChar(){   // 평균 이익·손실, 기대값, 최대 연속 손실, MAE·MFE (R 단위)
+  const med = v => { if (!v.length) return NaN; const a = v.slice().sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; }, mean = v => v.length ? v.reduce((a, x) => a + x, 0) / v.length : NaN;
+  $('tchar').innerHTML = `<div class="scroll"><table class="wrap"><tr><th>전략</th><th>평균 이익</th><th>평균 손실</th><th>기대값 (거래당)</th><th>최대 연속 손실</th><th>MAE 중앙값</th><th>MFE 중앙값</th></tr>
+    ${['A', 'B', 'BO', 'EP'].map(k => { const c = RES.tradesOk.filter(x => x.s === k && !x.open).sort((a, b) => a.d0 < b.d0 ? -1 : 1); if (!c.length) return `<tr><td><span class="tag ${STRAT[k][1]}">${STRAT[k][0]}</span></td><td colspan="6" class="dim">거래 없음</td></tr>`;
+      const w = c.filter(x => x.r > 0).map(x => x.r), l = c.filter(x => x.r <= 0).map(x => x.r); let run = 0, mx = 0; c.forEach(x => { if (x.r <= 0) mx = Math.max(mx, ++run); else run = 0; });
+      return `<tr><td><span class="tag ${STRAT[k][1]}">${STRAT[k][0]}</span></td><td class="good">${pct(mean(w), 2)}</td><td class="bad">${pct(mean(l), 2)}</td><td class="${mean(c.map(x => x.r)) >= 0 ? 'good' : 'bad'}">${pct(mean(c.map(x => x.r)), 2)}<small>${mean(c.map(x => x.rm)).toFixed(2)}R</small></td><td>${mx}번</td>
+        <td>${pct(med(c.map(x => x.mae)), 1)}<small>${med(c.map(x => x.mae / x.R)).toFixed(2)}R</small></td><td>${pct(med(c.map(x => x.mfe)), 1)}<small>${med(c.map(x => x.mfe / x.R)).toFixed(2)}R</small></td></tr>`; }).join('')}</table></div>
+    <div class="dim">MAE = 보유 중 매수가보다 가장 많이 내려간 폭, MFE = 가장 많이 올라간 폭(장중 고저가 기준). <b>MFE가 목표보다 충분히 컸는데 이익이 작다</b>면 너무 일찍 팔고 있는 것이고, <b>MAE가 손절 근처에서 많이 멈춘다</b>면 손절이 너무 가까운 것일 수 있습니다. 다만 이 표를 보고 손절·목표를 고쳐 같은 기간으로 다시 검증하면 과최적화이므로, 고친 규칙은 새 버전으로 앞으로 기록되는 데이터(서버 기록·모의 추적)로 확인해야 합니다.</div>`;
+}
+function renderRob(){
+  const { cut, COSTS, GRID, cost } = RES.rob, ok = RES.tradesOk, P = RES.port, mean = v => v.length ? v.reduce((a, x) => a + x, 0) / v.length : NaN;
+  const pf = v => { const c = v.filter(x => !x.open).map(x => x.r), g = c.filter(x => x > 0).reduce((a, x) => a + x, 0), l = -c.filter(x => x < 0).reduce((a, x) => a + x, 0); return l > 0 ? g / l : NaN; };
+  const cellS = v => v.length ? `<td class="${mean(v.map(x => x.ex20)) >= 0 ? 'good' : 'bad'}">${pct(mean(v.map(x => x.ex20)), 2)}<small>${v.length}건 · 손익비 ${isF(pf(v)) ? pf(v).toFixed(2) : '-'} · 평균 ${mean(v.map(x => x.rm)).toFixed(2)}R</small></td>` : '<td class="dim">-</td>';
+  const S4 = ['A', 'B', 'BO', 'EP'], A = seg(P, '0000', cut), B = seg(P, cut, null);
+  // ① 표본 밖
+  let h = `<b>① 표본 밖 (앞 70% / 뒤 30% · 나누는 날 ${cut})</b><div class="scroll"><table class="wrap"><tr><th>같은 날 대비 · 국면 허용</th><th>앞 70%</th><th>뒤 30%</th></tr>
+    ${S4.map(k => { const v = ok.filter(x => x.s === k); return `<tr><td><span class="tag ${STRAT[k][1]}">${STRAT[k][0]}</span></td>${cellS(v.filter(x => x.d0 < cut))}${cellS(v.filter(x => x.d0 >= cut))}</tr>`; }).join('')}
+    <tr><td><b>합친 포트폴리오</b></td><td>${A ? `연 ${pct(A.cagr)}<small>최대 낙폭 ${pct(A.mdd)}</small>` : '-'}</td><td>${B ? `연 ${pct(B.cagr)}<small>최대 낙폭 ${pct(B.mdd)}</small>` : '-'}</td></tr></table></div>
+    <div class="dim">규칙은 이 기간들을 보기 전에 정했으므로 둘 다 엄밀한 표본 밖은 아니지만, <b>뒤 30%에서도 같은 방향(플러스)인지</b>가 핵심입니다. 앞에서만 좋고 뒤에서 무너지면 특정 시기 덕분일 가능성이 큽니다. 뒤 30%는 거래가 적어 숫자가 크게 흔들릴 수 있습니다.</div>`;
+  // ② 비용 민감도
+  h += `<b style="display:block;margin-top:10px">② 거래비용 민감도 (편도)</b><div class="scroll"><table class="wrap"><tr><th>같은 날 대비 · 국면 허용</th>${COSTS.map(x => `<th>${(x.c * 100).toFixed(1)}%${Math.abs(x.c - cost) < 1e-12 ? ' (현재)' : ''}</th>`).join('')}</tr>
+    ${S4.map(k => `<tr><td><span class="tag ${STRAT[k][1]}">${STRAT[k][0]}</span></td>${COSTS.map(x => cellS(x.ok.filter(y => y.s === k))).join('')}</tr>`).join('')}
+    <tr><td><b>합친 포트폴리오</b></td>${COSTS.map(x => `<td>연 ${pct(x.port.cagr)}<small>낙폭 ${pct(x.port.mdd)} · Sharpe ${isF(x.port.sharpe) ? x.port.sharpe.toFixed(2) : '-'}</small></td>`).join('')}</tr></table></div>
+    <div class="dim">비용이 0.2%로만 올라가도 플러스가 사라지는 전략은 실제 체결(호가 차이·미끄러짐)에서 이익이 남기 어렵습니다. 일봉 근사는 돌파 매수를 기준가에 체결된 것으로 계산하므로, 높은 비용 칸이 실전에 더 가까울 수 있습니다.</div>`;
+  // ③ 위험 설정 민감도
+  const cr = num('risk', 0.5) / 100, cc = num('cap', 3) / 100;
+  h += `<b style="display:block;margin-top:10px">③ 위험 설정 민감도 (한 종목 비중 ${num('maxpos', 25)}% 고정)</b><div class="scroll"><table class="wrap"><tr><th>거래당 위험 ＼ 동시 한도</th>${GRID[0].map(g => `<th>${(g.cp * 100).toFixed(0)}%</th>`).join('')}</tr>
+    ${GRID.map(row => `<tr><td>${(row[0].rp * 100).toFixed(2)}%</td>${row.map(g => { const cur = Math.abs(g.rp - cr) < 1e-9 && Math.abs(g.cp - cc) < 1e-9;
+      return `<td style="${cur ? 'outline:1px solid var(--acc);' : ''}">연 ${pct(g.P.cagr)}<small>낙폭 ${pct(g.P.mdd)} · 수익÷낙폭 ${isF(g.P.cal) ? g.P.cal.toFixed(2) : '-'} · Sharpe ${isF(g.P.sharpe) ? g.P.sharpe.toFixed(2) : '-'}</small></td>`; }).join('')}</tr>`).join('')}</table></div>
+    <div class="dim">파란 테두리가 현재 설정입니다. 위험 설정은 "얼마나 크게 사느냐"만 바꾸므로 보통 수익과 낙폭이 함께 커지고 작아집니다. <b>표 전체에서 결과가 비슷한 방향이면 안정적</b>이고, 한두 칸만 유독 좋다면 그 설정을 고르는 것은 과최적화입니다. 가장 좋은 칸을 고르지 말고, 감당할 수 있는 낙폭을 기준으로 정하세요. 전략 자체가 위 검증에서 불합격이면 어떤 위험 설정으로도 해결되지 않습니다.</div>`;
+  $('rob').innerHTML = h;
+}
+function render(){
+  const { trades, picks, regL, port, dates, fail, M } = RES, j = dates.length - 1, acct = num('acct', 0), riskPct = num('risk', 0.5) / 100, maxPos = num('maxpos', 25) / 100;
+  localStorage.setItem('swing_cfg', JSON.stringify({ acct: $('acct').value, risk: $('risk').value, cap: $('cap').value, maxpos: $('maxpos').value, cost: $('cost').value, per: $('per').value }));
+  $('status').innerHTML = `완료 · 요청 ${$('per').value === '10y' ? '10년' : '5년'} · 받은 데이터 ${dates[0]} ~ ${dates[j]} · 지표 준비 210거래일 제외 → 실제 검증 ${port.pathD[0]} ~ ${dates[j]} (${port.yrs.toFixed(1)}년) · 기준일 ${dates[j]} 종가${PROVISIONAL ? ` <span class="warn">(오늘 ${PROVISIONAL}은 장 마감 전이라 제외)</span>` : ''} · 검증 거래 ${trades.length}건 (전체 신호 ${RES.all.length}건)${fail.length ? ` · <span class="warn">받지 못한 종목 ${fail.length}개 (${esc(fail.slice(0, 6).join(', '))})</span>` : ''}`;
+  renderTop({ picks, regL, M, dates }); renderRest(); }
+function renderTop(T){ TOP = T; try { localStorage.setItem('swing_last', JSON.stringify({ date: T.dates[T.dates.length - 1], at: Date.now(), reg: T.regL, picks: T.picks.filter(p => p.ok).slice(0, 12).map(p => ({ sym: p.sym, s: p.s, score: p.score })) })); } catch (e) {}
+  const { picks, regL, M, dates } = T, j = dates.length - 1, acct = num('acct', 0), riskPct = num('risk', 0.5) / 100, maxPos = num('maxpos', 25) / 100, GT = gateNow();
+  $('reg').innerHTML = `<div class="switch"><div class="${regL === 'BNF' ? 'on' : ''}"><b>📉 투매</b>BNF 이격 반등</div><div class="${regL === 'N' ? 'on' : ''}"><b>➖ 중립</b>후발주·실적 갭</div><div class="${regL === 'Q' ? 'on' : ''}"><b>📈 상승</b>돌파·실적 갭·후발주</div></div>
+    <div class="dim">SPY ${usd(M.c[j])} · 25일선 ${pct(M.dev[j])} · 50일선 ${M.c[j] > M.s50[j] ? '위' : '아래'} · 200일선 ${M.c[j] > M.s200[j] ? '위' : '아래'} · 지난 ${dates.length}거래일 중 투매 ${Math.round(dates.filter((_, k) => regimeAt(M, k) === 'BNF').length / dates.length * 100)}% · 상승 ${Math.round(dates.filter((_, k) => regimeAt(M, k) === 'Q').length / dates.length * 100)}%</div>`;
+  // 후보
+  let openRisk = 0;
+  const pk = picks.slice(0, 10).map(p => { const entry = p.trig || p.c, per = entry - p.stop, sh = sizeShares(acct, riskPct, maxPos, entry, p.stop); if (p.ok) openRisk += sh * per;
+    const lv = p.s === 'A' || p.s === 'B' ? `<div><span>매수</span>내일 시가 (오늘 ${usd(p.c)})</div><div><span>손절</span><b class="bad">${usd(p.stop)}</b></div><div><span>1차 (절반)</span><b class="good">${usd(p.t1)}</b></div><div><span>2차</span><b class="good">${usd(p.t2)}</b></div><div><span>최대 보유</span>6거래일</div>`
+      : `<div><span>매수 기준</span>${usd(p.trig)} 돌파 시 (${p.s === 'BO' ? '3' : '5'}% 넘게 갭이면 추격 안 함)</div><div><span>손절</span><b class="bad">${usd(p.stop)}</b> (${pct(p.stop / p.trig - 1)} · 체결가 기준 1.5 ATR 넘으면 거래 안 함)</div><div><span>4거래일 뒤</span>3분의 1 매도 · 손절을 매수가로</div><div><span>나머지</span>${p.s === 'BO' ? '10' : '20'}일선 종가 이탈 시</div>`;
+    const g = p.s === 'A2' ? 'FWD' : GT[p.s] || 'NONE', gl = { PASS: '🟢 검증 통과', WATCH: '🟡 표본 부족 · 모의 추적', FAIL: '🔴 검증 실패 · 관찰용', NONE: '⚪ 검증 전', FWD: '🔵 v2 · 실전 기록 중' }[g];
+    return `<div class="pick" style="${g === 'PASS' ? '' : 'opacity:.85'}"><div class="ph"><span class="sym">${esc(p.sym)}</span><span class="tag ${STRAT[p.s][1]}">${STRAT[p.s][0]}</span><span class="gate g-${g}">${gl}</span>${p.ok ? '' : `<span class="tag" style="background:#2A3040;color:#AEB7C6">${REG[regL]} 국면에선 쉼</span>`}<span class="score" title="규칙 충족 점수 — 상승 확률 아님">${p.score}<span class="dim">/100</span></span></div>
+      <div class="dim">${esc(p.why)}</div><div class="lv">${lv}<div><span>수량 (위험 ${(riskPct * 100).toFixed(1)}%)</span>${acct > 0 ? `${sh}주 · ${usd(sh * entry)}` : '계좌 금액 입력 시'}</div></div>
+      <button data-buy="${picks.indexOf(p)}" style="margin-top:6px">${g === 'PASS' ? '✅ 샀어요 · 보유 추적' : '📝 모의로 추적 (실제 매매 비권장)'}</button></div>`; });
+  $('picks').innerHTML = picks.length ? pk.join('') + `<div class="dim" style="margin-top:6px">국면에 맞는 후보를 모두 산다고 했을 때 계획 손실 합계 ${acct > 0 ? `${usd(openRisk)} (계좌의 ${(openRisk / acct * 100).toFixed(1)}%)` : '-'} — 한도 ${$('cap').value}%를 넘으면 점수 순으로 줄이세요. EP형 갭 상승은 재료(실적·뉴스)를 이 앱이 확인하지 않으니 직접 확인하세요.</div>`
+    : '<div class="dim">오늘은 어느 전략의 조건도 만족하는 종목이 없습니다. 기다리는 것도 규칙입니다.</div>';
+  renderDash();
+}
+// 저장된 검증 관문 (전체 검증을 돌린 결과)
+function gateNow(){ const g = ls('swing_gate', null); return g && g.G ? Object.fromEntries(Object.entries(g.G).map(([k, v]) => [k, v.g])) : {}; }
+// 오늘의 판단 대시보드
+function renderDash(){
+  const T = TOP; if (!T) return; const G = ls('swing_gate', null), GT = gateNow(), acct = num('acct', 0), pos = posAll();
+  const pass = Object.keys(GT).filter(k => GT[k] === 'PASS'), cnt = s => T.picks.filter(p => p.ok && p.s !== 'A2' && (GT[p.s] || 'NONE') === s).length;
+  const usedRisk = pos.reduce((a, P) => a + Math.max(0, P.entry - P.stop) * P.sh, 0);
+  const decision = !G ? ['검증 전', 'var(--muted)', '"전체 검증"을 한 번 돌려야 어떤 전략을 믿을지 정해집니다.'] : !pass.length ? ['WAIT · 관찰만', 'var(--warn)', '검증을 통과한 전략이 없어, 오늘 후보가 있어도 실제 매매용이 아닙니다. 모의 추적만 권합니다.']
+    : cnt('PASS') ? ['매수 검토', 'var(--up)', `검증 통과 전략의 후보 ${cnt('PASS')}개 — 손절가와 수량을 먼저 정하고 검토하세요.`] : ['WAIT', 'var(--muted)', '검증 통과 전략의 오늘 후보가 없습니다. 기다리는 것도 규칙입니다.'];
+  $('dashBox').style.borderColor = decision[1];
+  $('dash').innerHTML = `<div style="font-size:18px;font-weight:800;color:${decision[1]}">${decision[0]}</div><div style="margin:2px 0 8px">${decision[2]}</div>
+    <div class="kv"><span class="k">시장 국면</span><span>${REG[T.regL]} (${T.dates[T.dates.length - 1]} 종가)</span>
+      <span class="k">오늘 후보 (국면 허용)</span><span>🟢 ${cnt('PASS')} · 🟡 ${cnt('WATCH')} · 🔴 ${cnt('FAIL')}${cnt('NONE') ? ` · ⚪ ${cnt('NONE')}` : ''}${T.picks.filter(p => p.ok && p.s === 'A2').length ? ` · 🔵 v2 ${T.picks.filter(p => p.ok && p.s === 'A2').length}` : ''}</span>
+      <span class="k">추적 중</span><span>${pos.length}개${acct > 0 ? ` · 계획 손실 합계 ${usd(usedRisk)} (계좌의 ${(usedRisk / acct * 100).toFixed(1)}%, 한도 ${$('cap').value}%)` : usedRisk ? ` · 계획 손실 합계 ${usd(usedRisk)}` : ''}</span>
+      <span class="k">검증 통과 전략</span><span>${G ? (pass.length ? pass.map(k => STRAT[k][0]).join(', ') : '없음') + ` <small class="dim">(${G.at} · ${G.per === '10y' ? '10년' : '5년'} · 비용 ${G.cost}%)</small>` : '아직 검증 안 함'}</span></div>`;
+}
+// 빠른 스캔: 최근 1년 일봉으로 오늘 후보·국면·보유 점검만 (검증은 저장된 결과 사용)
+async function scanOnly(){
+  $('scan').disabled = true; $('run').disabled = true; try {
+  const etfs = ['SPY'].concat(SECTORS.map(s => s[0])), syms = etfs.concat([...MEM.keys()]); DATA = {}; const fail = []; let done = 0, i = 0; PROVISIONAL = null;
+  await Promise.all(Array.from({ length: 6 }, async () => { while (i < syms.length){ const s = syms[i++]; try { DATA[s] = prep(dropUnfinished(await getDaily(s, '2y'))); } catch (e) { fail.push(s); } done++; $('pg').style.width = (done / syms.length * 100).toFixed(0) + '%'; $('status').textContent = `일봉 받는 중 ${done}/${syms.length}`; } }));
+  if (!DATA.SPY){ $('status').innerHTML = '<span class="bad">SPY 데이터를 받지 못했습니다.</span>'; return; }
+  const M = DATA.SPY, dates = M.d, jL = dates.length - 1, regL = regimeAt(M, jL), stocks = [...MEM.keys()].filter(s => DATA[s]);
+  const v = []; for (const s of stocks){ const D = DATA[s], k = D.idx.get(dates[jL]); if (k != null && isF(D.r63[k])) v.push(D.r63[k]); } v.sort((a, b) => a - b); const thr = v.length >= 30 ? v[Math.floor(v.length * 0.85)] : Infinity;
+  const picks = []; for (const s of stocks){ const D = DATA[s], t = D.c.length - 1; if (D.d[t] !== dates[jL]) continue; const E = DATA[MEM.get(s)] || null;
+    for (const p of [evalA(D, t, E, M), evalA2(D, t, E, M), evalB(D, t, E, M), evalBO(D, t, thr), evalEP(D, t)].filter(Boolean)) picks.push(Object.assign(p, { sym: s, ok: allowed(p.s, regL, p.score), sec: MEM.get(s) })); }
+  picks.sort((a, b) => (b.ok - a.ok) || (b.score - a.score));
+  $('status').innerHTML = `빠른 스캔 완료 · 기준일 ${dates[jL]} 종가${PROVISIONAL ? ` <span class="warn">(오늘 ${PROVISIONAL}은 장 마감 전이라 제외)</span>` : ''} · ${stocks.length}종목 × 4전략 + v2${fail.length ? ` · <span class="warn">받지 못한 종목 ${fail.length}개</span>` : ''} · 전략 검증은 저장된 결과 사용`;
+  renderTop({ picks, regL, M, dates }); checkPos();
+  } finally { $('scan').disabled = false; $('run').disabled = false; $('pg').style.width = '100%'; }
+}function renderRest(){ const { trades, picks, regL, port, dates, fail, M } = RES, j = dates.length - 1, acct = num('acct', 0), riskPct = num('risk', 0.5) / 100, maxPos = num('maxpos', 25) / 100;
+  // 전략별 검증
+  const rows = [];
+  for (const s of ['A', 'B', 'BO', 'EP']){ const all = trades.filter(x => x.s === s), ok = RES.tradesOk.filter(x => x.s === s);
+    for (const [lab, arr] of [['국면 허용', ok], ['모든 신호', all]]){ const st = stat(arr);
+      rows.push(st ? `<tr><td><span class="tag ${STRAT[s][1]}">${STRAT[s][0]}</span><small>${lab}</small></td><td>${st.n}<small>${st.m}개월${st.nOpen ? ` · 미청산 ${st.nOpen}` : ''}</small></td><td>${isF(st.win) ? (st.win * 100).toFixed(0) + '%' : '-'}</td><td class="${st.avg >= 0 ? 'good' : 'bad'}">${pct(st.avg, 2)}</td>
+        <td class="${st.ex >= 0 ? 'good' : 'bad'}">${pct(st.ex, 2)}</td><td>${isF(st.lo) ? `${pct(st.lo, 2)} ~ ${pct(st.hi, 2)}` : '-'}<small>재표본 평균 ≤ 0: ${isF(st.le) ? (st.le * 100).toFixed(1) + '%' : '-'}</small></td><td>${st.rm.toFixed(2)}R</td><td>${isF(st.pf) ? st.pf.toFixed(2) : '∞'}</td><td>${isF(st.hold) ? st.hold.toFixed(1) + '일' : '-'}</td><td>${lab === '국면 허용' ? passOf(st) : '<span class="dim">참고</span>'}</td></tr>`
+        : `<tr><td><span class="tag ${STRAT[s][1]}">${STRAT[s][0]}</span><small>${lab}</small></td><td colspan="9" class="dim">신호 없음</td></tr>`); } }
+  $('val').innerHTML = `<div class="scroll"><table class="wrap"><tr><th>전략</th><th>거래</th><th>승률 (청산)</th><th>평균</th><th>같은 날 대비</th><th>신뢰구간 (98.75% 하한 ~ 95% 상한)</th><th>평균 R</th><th>손익비 (청산)</th><th>보유</th><th>판정</th></tr>${rows.join('')}</table></div>
+    <div class="dim" style="margin-top:6px"><b>같은 날 대비</b> = 같은 날 시가에 사서 <b>같은 날짜·같은 비율로 판</b> 전체 종목 평균과의 차이(장중 체결은 그날 종가로 근사). 시장 흐름을 대부분 빼지만 체결 시점이 완전히 같지는 않은 참고 비교입니다.
+    <b>신뢰구간</b> = 진입 월 단위로 묶어 다시 뽑은(블록 부트스트랩) "같은 날 대비" 평균의 범위. 네 전략을 함께 시험하므로 하한은 98.75%(0.05÷4)로 엄격하게 잡았습니다. "재표본 평균 ≤ 0"은 다시 뽑은 평균이 0 이하였던 비율로, 가설검정의 p값이나 "진짜 효과가 없을 확률"이 아닙니다. 보유가 최대 60일이라 달이 달라도 겹치는 구간이 있어 구간은 다소 좁게(낙관적으로) 나올 수 있습니다.
+    미청산 거래는 마지막 종가로 평가해 평균·초과수익에 포함하고, 승률·손익비는 청산된 거래로만 계산합니다. 왕복 비용 ${(2 * num('cost', 0.1)).toFixed(2)}% 반영.<br>
+    <b>합격 기준(미리 고정)</b>: 국면 허용 거래 40건·12개월 이상, 신뢰구간 하한 &gt; 0, 손익비 1.1 이상.</div>`;
+  // 포트폴리오
+  const P = port;
+  $('port').innerHTML = `<div class="scroll"><table><tr><th></th><th>연평균</th><th>최대 낙폭</th><th>수익÷낙폭</th><th>Sharpe</th><th>평균 투자 비중</th><th>거래</th></tr>
+    <tr><td><b>합친 전략</b></td><td>${pct(P.cagr)}</td><td class="bad">${pct(P.mdd)}</td><td>${isF(P.cal) ? P.cal.toFixed(2) : '-'}</td><td>${isF(P.sharpe) ? P.sharpe.toFixed(2) : '-'}</td><td>${pct(P.expo, 0)}</td><td>${P.taken}${P.openEnd ? `<small>마지막 날 보유 중 ${P.openEnd}</small>` : ''}${P.missing ? `<small class="warn">가격 누락 ${P.missing}회 — 마지막 유효 가격으로 평가</small>` : ''}</td></tr>
+    <tr><td>SPY 보유</td><td>${pct(P.spyCagr)}</td><td class="bad">${pct(P.spyMdd)}</td><td>${P.spyMdd < 0 ? (P.spyCagr / -P.spyMdd).toFixed(2) : '-'}</td><td>${isF(P.spySharpe) ? P.spySharpe.toFixed(2) : '-'}</td><td>100%</td><td>1</td></tr></table></div>
+    ${(() => { const mc = mcDD(P.dr); return `<div class="kv" style="margin-top:6px"><span class="k">Sortino</span><span>${isF(P.sortino) ? P.sortino.toFixed(2) : '-'} (하락 변동만 위험으로 본 Sharpe)</span><span class="k">가장 긴 손실 회복 기간</span><span>${P.maxUnder}거래일 (전고점을 되찾기까지)</span><span class="k">몬테카를로 최대 낙폭</span><span>${mc ? `보통 ${pct(mc.p50)} · 나쁜 경우(하위 5%) ${pct(mc.p95)}` : '-'} <small class="dim">— 같은 하루 수익률을 20일 묶음으로 섞어 500번 다시 그린 결과, 미래 예측 아님</small></span></div>`; })()}
+    <div class="dim" style="margin-top:6px">${P.yrs.toFixed(1)}년 · 시작 자산 ${usd(P.acct0)} · 거래당 위험 ${$('risk').value}% · 동시 위험 ${$('cap').value}% · 한 종목 ${$('maxpos').value}% · 정수 주식만. 하루 안에서는 <b>시가 청산 → 신규 주문(시가에 수량 결정) → 장중 손절·목표 → 종가 청산</b> 순서로 현금을 갱신해, 종가에 생길 돈을 같은 날 매수에 쓰지 않습니다. 장중 돌파 주문은 체결되지 않더라도 시가에 현금·위험 한도를 잡아 두고, 같은 날 후보의 우선순위는 신호일(전날) 국면으로 정합니다. 종목마다 실제로 산 포지션이 있을 때만 그 종목의 새 신호를 건너뜁니다. Sharpe는 하루 수익률 기준(무위험 이자 0으로 가정, 연환산)입니다. 투자하지 않은 현금에는 이자를 붙이지 않았고 SPY는 배당 제외 가격이라 둘 다 실제보다 약간 낮습니다. 평균 투자 비중이 낮으면 연평균이 낮은 것은 자연스럽습니다 — 수익÷낙폭과 함께 보세요.</div>`;
+  if (window.Chart){ chart && chart.destroy(); chart = new Chart($('eq'), { type: 'line', data: { labels: P.pathD, datasets: [{ label: '합친 전략', data: P.path, borderColor: '#4C8DFF', borderWidth: 1.8, pointRadius: 0 }, { label: 'SPY 보유', data: P.spy, borderColor: '#8A93A6', borderWidth: 1.2, pointRadius: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, scales: { y: { ticks: { color: '#8A93A6', callback: v => v.toFixed(2) + '배' }, grid: { color: 'rgba(42,52,70,.6)' } }, x: { ticks: { color: '#8A93A6', maxTicksLimit: 7 }, grid: { display: false } } }, plugins: { legend: { labels: { color: '#8A93A6', boxWidth: 10 } } } } }); }
+  renderRob(); renderGate(); renderChar(); renderDash();
+  // 연도별·국면별
+  const yrs = [...new Set(trades.map(x => x.d0.slice(0, 4)))].sort(), cell = a => { if (!a.length) return '<td class="dim">-</td>'; const m = a.reduce((x, y) => x + y.ex20, 0) / a.length; return `<td class="${m >= 0 ? 'good' : 'bad'}">${pct(m, 2)}<small>${a.length}건</small></td>`; };
+  const ok = RES.tradesOk;
+  $('yr').innerHTML = `<div class="scroll"><table><tr><th>같은 날 대비 · 국면 허용</th>${['A', 'B', 'BO', 'EP'].map(s => `<th>${STRAT[s][0]}</th>`).join('')}</tr>
+    ${yrs.map(y => `<tr><td>${y}</td>${['A', 'B', 'BO', 'EP'].map(s => cell(ok.filter(x => x.s === s && x.d0.startsWith(y)))).join('')}</tr>`).join('')}</table></div>
+    <div class="scroll" style="margin-top:8px"><table><tr><th>모든 신호 · 신호 날 국면</th>${['A', 'B', 'BO', 'EP'].map(s => `<th>${STRAT[s][0]}</th>`).join('')}</tr>
+    ${['BNF', 'N', 'Q'].map(r => `<tr><td>${REG[r]} 국면</td>${['A', 'B', 'BO', 'EP'].map(s => cell(trades.filter(x => x.s === s && x.reg === r))).join('')}</tr>`).join('')}</table></div>
+    <div class="dim" style="margin-top:6px">특정 해(예: 급락 후 반등이 있던 해)에만 좋았는지, 국면 전환 규칙이 실제로 각 전략에 유리한 국면을 골랐는지 확인하세요. 국면 표에서 "허용 국면" 칸이 다른 칸보다 나아야 전환 규칙이 의미가 있습니다.</div>`;
+}
+/* ---------- 보유 추적: 산 뒤에 규칙상 언제 팔지 ---------- */
+const POS_KEY = 'swing_pos', posAll = () => ls(POS_KEY, []), posSave = L => localStorage.setItem(POS_KEY, JSON.stringify(L));
+const nyToday = () => { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).forEach(x => { p[x.type] = x.value; }); return `${p.year}-${p.month}-${p.day}`; };
+function addPos(base){
+  const sym = (base.sym || prompt('종목 (예: AAPL)') || '').trim().toUpperCase(); if (!sym) return;
+  let st = base.s; if (!st){ st = (prompt('전략: A=BNF 이격 반등, A2=이격 반등 v2, B=BNF 후발주, BO=돌파, EP=갭 상승', 'BO') || '').trim().toUpperCase(); if (!STRAT[st]) return alert('A, A2, B, BO, EP 중 하나로 넣어 주세요.'); }
+  const entry = parseFloat(prompt(`${sym} 실제 매수가 ($)`, base.entry ? base.entry.toFixed(2) : '')); if (!(entry > 0)) return;
+  const sh = parseFloat(prompt('수량 (주, 소수점 가능)', base.sh || '')); if (!(sh > 0)) return;
+  const date = (prompt('매수일 (YYYY-MM-DD, 뉴욕 날짜)', nyToday()) || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return alert('날짜 형식이 맞지 않습니다.');
+  let stop = base.stop; if (!(stop > 0)) stop = parseFloat(prompt('규칙의 손절가 ($) — 후보 화면에 나온 값', ''));
+  if (!(stop > 0) || stop >= entry) return alert('손절가는 매수가보다 낮아야 합니다. 매수가가 손절가 이하라면 규칙상 진입하지 않는 거래입니다.');
+  let t1 = base.t1, t2 = base.t2; if ((st === 'A' || st === 'A2' || st === 'B') && !(t1 > 0 && t2 > 0)){ t1 = parseFloat(prompt('1차 목표 ($, 절반 매도)', '')); t2 = parseFloat(prompt('2차 목표 ($, 나머지 매도)', '')); if (!(t1 > entry && t2 >= t1)) return alert('목표가는 1차 > 매수가, 2차 ≥ 1차여야 합니다.'); }
+  const L = posAll(); L.push({ id: Date.now(), sym, s: st, date, entry, sh, stop, t1, t2 }); posSave(L); checkPos();
+}
+// 규칙대로 지금 상태 판정 (확정 일봉만, 백테스트와 같은 순서: 시가 → 장중(손절 먼저) → 종가)
+function judge(P, D){
+  const i0 = D.d.findIndex(x => x >= P.date), n = D.c.length, bnf = P.s === 'A' || P.s === 'A2' || P.s === 'B', ma = P.s === 'BO' ? 's10' : 's20', maN = P.s === 'BO' ? 10 : 20, ev = [];
+  if (i0 < 0) return { st: 'wait', msg: '매수일 이후의 확정 일봉이 아직 없습니다. 매수한 날 장 마감 뒤 다시 점검하세요.', ev, stop: P.stop };
+  let stop = P.stop, half = false, part = false, pend = false, done = null;
+  for (let k = i0; k < n && !done; k++){ const no = k - i0 + 1, day = D.d[k];
+    if (k > i0){ if (pend){ done = { day, why: `전날 종가가 ${maN}일선 아래 → 이날 시가 전량 매도`, px: D.o[k] }; break; }
+      if (D.o[k] <= stop){ done = { day, why: '시가가 손절가 아래(갭 하락) → 시가 전량 매도', px: D.o[k] }; break; }
+      if (bnf && !half && D.o[k] >= P.t1){ half = true; ev.push(`${day} 시가가 1차 목표 위 → 절반 매도`); }
+      if (bnf && D.o[k] >= P.t2){ done = { day, why: '시가가 2차 목표 위 → 나머지 매도', px: D.o[k] }; break; } }
+    if (D.l[k] <= stop){ done = { day, why: `장중 손절가 ${usd(stop)} 도달 → 전량 매도`, px: stop }; break; }
+    if (bnf){ if (!half && D.h[k] >= P.t1){ half = true; ev.push(`${day} 1차 목표 ${usd(P.t1)} 도달 → 절반 매도`); }
+      if (D.h[k] >= P.t2){ done = { day, why: `2차 목표 ${usd(P.t2)} 도달 → 나머지 매도`, px: P.t2 }; break; }
+      if (no >= 6){ done = { day, why: '6거래일째 → 종가 전량 매도 (최대 보유 기간)', px: D.c[k] }; break; } }
+    else { if (!part && no === 5){ part = true; stop = Math.max(stop, P.entry); ev.push(`${day} 5거래일째 종가 → 3분의 1 매도, 손절을 매수가 ${usd(P.entry)}로`); }
+      if (part && D.c[k] < D[ma][k]) pend = true;
+      if (no >= 60){ done = { day, why: '60거래일째 → 종가 전량 매도 (최대 보유 기간)', px: D.c[k] }; break; } } }
+  const last = n - 1, held = n - i0, c = D.c[last];
+  if (done) return { st: 'sell', msg: `<b class="bad">규칙상 매도 시점이 지났습니다</b> — ${done.day}: ${done.why}${isF(done.px) ? ` (기준 가격 ${usd(done.px)})` : ''}. 아직 안 팔았다면 다음 거래일에 정리하는 것이 규칙입니다.`, ev, stop, c, held };
+  if (bnf) return { st: 'hold', msg: `<b class="good">보유</b> · ${held}/6거래일 · 걸어 둘 주문: ${half ? '' : `<b>1차 ${usd(P.t1)} 지정가로 절반</b> · `}<b>2차 ${usd(P.t2)} 지정가로 ${half ? '나머지' : '나머지 절반'}</b> · <b>손절 ${usd(stop)}</b> · ${6 - held > 0 ? `${6 - held}거래일 뒤(6거래일째) 종가에 남은 수량 정리` : '오늘이 마지막 날'}`, ev, stop, c, held };
+  if (pend) return { st: 'sell', msg: `<b class="warn">내일 시가에 나머지 전량 매도</b> — 오늘 종가 ${usd(c)}가 ${maN}일선 ${usd(D[ma][last])} 아래`, ev, stop, c, held };
+  return { st: 'hold', msg: part ? `<b class="good">보유</b> · ${held}거래일 · 3분의 1은 매도 완료 · <b>손절 ${usd(stop)}(매수가)</b> · 종가가 ${maN}일선(지금 ${usd(D[ma][last])}) 아래로 끝나면 다음 날 시가에 나머지 매도 · 최대 60거래일`
+    : `<b class="good">보유</b> · ${held}/5거래일 · <b>손절 ${usd(stop)}</b> · ${5 - held > 0 ? `${5 - held}거래일 뒤(5거래일째) 종가에 3분의 1 매도하고 손절을 매수가 ${usd(P.entry)}로 올리기` : '오늘 종가에 3분의 1 매도'}`, ev, stop, c, held };
+}
+async function checkPos(){
+  const L = posAll(), el = $('hold'); if (!L.length){ el.innerHTML = '추적 중인 포지션이 없습니다.'; return; }
+  el.textContent = '확정 일봉 불러오는 중...'; const need = [...new Set(L.map(P => P.sym))].filter(x => !DATA[x]);
+  for (const x of need){ try { DATA[x] = prep(dropUnfinished(await getDaily(x, '1y'))); } catch (e) {} }
+  el.innerHTML = L.map(P => { const D = DATA[P.sym]; if (!D) return `<div class="pick"><b>${esc(P.sym)}</b> <span class="bad">데이터를 받지 못했습니다</span></div>`;
+    const J = judge(P, D), pl = isF(J.c) ? (J.c - P.entry) * P.sh : NaN;
+    return `<div class="pick"><div class="ph"><span class="sym">${esc(P.sym)}</span><span class="tag ${STRAT[P.s][1]}">${STRAT[P.s][0]}</span><span class="dim">${P.date} 매수 ${usd(P.entry)} × ${P.sh}주</span>
+      <span class="score ${pl >= 0 ? 'good' : 'bad'}">${isF(pl) ? (pl >= 0 ? '+' : '') + usd(pl) : '-'}</span></div>
+      <div style="margin:4px 0">${J.msg}</div>${J.ev.length ? `<div class="dim">지난 일: ${J.ev.map(esc).join(' · ')}</div>` : ''}
+      <div class="dim">마지막 확정 종가 ${usd(J.c)} (${isF(J.c) ? pct(J.c / P.entry - 1) : '-'}) · ${D.d[D.d.length - 1]} 기준</div>
+      <button data-sold="${P.id}" style="margin-top:6px">팔았어요 · 목록에서 빼기</button></div>`; }).join('')
+    + `<div class="dim" style="margin-top:6px">판정은 장 마감 뒤 확정된 일봉 기준이며, 장중에는 어제까지만 반영됩니다. 손절·목표는 증권사에 미리 주문(지정가·스톱)으로 걸어 두면 화면을 보지 않아도 됩니다. 규칙의 과거 성적은 아래 전략별 검증을 보세요.</div>`;
+}
+$('hold').addEventListener('click', e => { const b = e.target.closest('button[data-sold]'); if (!b) return; if (!confirm('이 포지션을 목록에서 뺄까요?')) return; posSave(posAll().filter(P => String(P.id) !== b.dataset.sold)); checkPos(); });
+$('picks').addEventListener('click', e => { const b = e.target.closest('button[data-buy]'); if (!b || !TOP) return; const p = TOP.picks[+b.dataset.buy]; if (!p) return;
+  const g = gateNow()[p.s]; if (g !== 'PASS' && !confirm('이 전략은 검증을 통과하지 못했습니다(또는 검증 전). 실제 매매가 아니라 모의 추적으로 기록할까요?')) return;
+  const acct = num('acct', 0), entry = p.trig || p.c; addPos({ sym: p.sym, s: p.s, entry, sh: sizeShares(acct, num('risk', 0.5) / 100, num('maxpos', 25) / 100, entry, p.stop) || '', stop: p.stop, t1: p.t1, t2: p.t2 }); });
+$('hCheck').onclick = checkPos; $('hAdd').onclick = () => addPos({}); $('scan').onclick = scanOnly;
+// 서버 실전 기록 (summary.json의 swing 부분)
+async function loadFwd(){
+  try { const J = await getJSON('https://raw.githubusercontent.com/SKSK2023/gex-log/main/data/signals/summary.json?t=' + Date.now()), V = J.swing && J.swing[SWING_VER];
+    if (!V){ $('fwd').innerHTML = `아직 기록이 없습니다. GitHub의 signal_logger.mjs와 rules/swing_rules.js를 새 버전으로 바꾸면 다음 거래일부터 쌓입니다. (규칙 ${SWING_VER})`; return; }
+    const G = V.groups, rows = ['A', 'A2', 'B', 'BO', 'EP'].map(k => { const g = G[k]; if (!g) return `<tr><td><span class="tag ${STRAT[k][1]}">${STRAT[k][0]}</span></td><td colspan="5" class="dim">기록 없음</td></tr>`;
+      return `<tr><td><span class="tag ${STRAT[k][1]}">${STRAT[k][0]}</span><small>국면 허용 ${g.ok}건</small></td><td>${g.n}</td><td>${g.scored}<small>${g.months}개월</small></td><td class="${g.ex >= 0 ? 'good' : 'bad'}">${pct(g.ex, 2)}</td><td>${isF(g.pf) ? g.pf.toFixed(2) : '-'}</td><td>${g.scored >= 100 && g.months >= 24 ? '관문 판정 가능' : `${Math.min(g.scored, 100)}/100건 · ${Math.min(g.months, 24)}/24개월`}</td></tr>`; }).join('');
+    $('fwd').innerHTML = `<div class="dim">기록 ${V.days}거래일 · 규칙 ${SWING_VER} · 갱신 ${String(J.updated || '').slice(0, 10)}</div><div class="scroll"><table class="wrap"><tr><th>전략 (국면 허용 거래)</th><th>신호</th><th>채점</th><th>같은 날 대비</th><th>손익비</th><th>관문까지</th></tr>${rows}</table></div>`;
+  } catch (e) { $('fwd').innerHTML = `<span class="bad">서버 기록을 불러오지 못했습니다: ${esc(e.message)}</span>`; }
+}
+loadFwd();
+$('run').onclick = run;
+setTimeout(() => { if (posAll().length) $('hold').innerHTML = `추적 중인 포지션 ${posAll().length}개 — "보유 점검"을 누르면 규칙상 지금 할 일을 알려 줍니다.`; }, 0);
+(() => { const c = ls('swing_cfg', {}), s = ls('gemai_sizing', {}); $('acct').value = c.acct || s.acct || ''; ['risk', 'cap', 'maxpos', 'cost', 'per'].forEach(k => { if (c[k] !== undefined && c[k] !== '') $(k).value = c[k]; }); })();
+</script>
+</body>
+</html>
