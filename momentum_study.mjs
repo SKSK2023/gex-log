@@ -56,13 +56,14 @@ export function membersAt(current, CH, d){ const S = new Set(current); for (cons
 
 let viaProxy = false;
 export async function dailyLong(sym, fetchFn = fetch, years = 11.2){
-  const p2 = Math.floor(Date.now() / 1000), p1 = p2 - Math.floor(years * 365.25 * 86400), q0 = `period1=${p1}&period2=${p2}&interval=1d`;
+  const p2 = Math.floor(Date.now() / 1000), p1 = p2 - Math.floor(years * 365.25 * 86400), q0 = `period1=${p1}&period2=${p2}&interval=1d&events=split`;   /* 분할 기록도 받음 (재무 팩터 연구가 주식 수 환산에 사용) */
   const urls = h => `https://${h}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?${q0}`, tries = viaProxy ? [PROXY + encodeURIComponent(urls('query1'))] : [urls('query1'), urls('query2'), PROXY + encodeURIComponent(urls('query1'))];
   let last = '';
   for (let att = 0; att < 2; att++) for (const url of tries){
     try { const r = await fetchFn(url, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } }); if (!r.ok){ last = 'HTTP ' + r.status; continue; }
       const j = await r.json(), res = j && j.chart && j.chart.result && j.chart.result[0]; if (!res || !res.timestamp) throw new Error('데이터 없음');
       const q = res.indicators.quote[0], adj = res.indicators.adjclose && res.indicators.adjclose[0] && res.indicators.adjclose[0].adjclose, d = { sym, t: [], date: [], o: [], h: [], l: [], c: [], v: [], ac: [] };
+      d.splits = Object.values((res.events && res.events.splits) || {}).map(x => ({ date: new Date(x.date * 1000).toISOString().slice(0, 10), ratio: x.numerator && x.denominator ? x.numerator / x.denominator : NaN })).filter(x => fin(x.ratio) && x.ratio > 0).sort((a, b) => a.date < b.date ? -1 : 1);
       res.timestamp.forEach((ts, i) => { const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i]; if (![o, h, l, c].every(fin) || c <= 0) return;
         const day = Math.floor(ts / 86400) * 86400; if (d.t.length && d.t[d.t.length - 1] === day){ d.c[d.c.length - 1] = c; return; }
         d.t.push(day); d.date.push(new Date(day * 1000).toISOString().slice(0, 10)); d.o.push(o); d.h.push(h); d.l.push(l); d.c.push(c); d.v.push(fin(q.volume[i]) ? q.volume[i] : 0); d.ac.push(adj && fin(adj[i]) && adj[i] > 0 ? adj[i] : c); });
