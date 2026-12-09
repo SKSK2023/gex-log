@@ -1,0 +1,36 @@
+# 공개 저장소 gex-log의 .github/workflows/fundamentals.yml 위치에 두세요.
+# 재무 데이터(SEC EDGAR) 수집 → 밸류·퀄리티 팩터 연구 · 수동 실행 + 매달 5일 UTC 22:30 자동 갱신
+name: Fundamentals and factor study
+on:
+  schedule:
+    - cron: '30 22 5 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: repo-write
+  cancel-in-progress: false
+jobs:
+  fundamentals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      EXTRA_TICKERS: 'AAPL,NVDA,MSFT,GOOGL,AMZN,TSM,AVGO,META,TSLA,LLY,BRK-B,WMT,MU,JPM,AMD,V,XOM,JNJ,ASML,MA,ABBV,COST,KO,CVX,PLTR,ORCL,CSCO,PG,MRK,UNH,GE,HD,BAC,INTC,AMAT,HSBC,PM,NVS,MS,LRCX,AZN,TXN,RY,SHEL,CAT,PANW,RTX,SAP,GS,TMO,NFLX,WFC,AMGN,BABA,TM,ANET,MUFG,LIN,DELL,IBM,CRWD,ARM,AXP,GEV,GILD,KLAC,BHP,DIS,C,TD'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: SEC 재무 데이터 수집
+        run: node fundamentals.mjs
+      - name: 밸류·퀄리티 팩터 연구
+        run: node factor_study.mjs
+      - name: 결과 커밋
+        run: |
+          git config user.name "fundamentals-bot"
+          git config user.email "fundamentals-bot@users.noreply.github.com"
+          git add data/fundamentals
+          git diff --cached --quiet && exit 0
+          git commit -m "Fundamentals $(date -u +%F)"
+          git pull --rebase
+          git push
