@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
+      SEC_UA: ${{ secrets.SEC_UA }}   # 선택: 저장소 Settings → Secrets and variables → Actions → New repository secret (이름 SEC_UA, 값 "이름 이메일")
       EXTRA_TICKERS: 'AAPL,NVDA,MSFT,GOOGL,AMZN,TSM,AVGO,META,TSLA,LLY,BRK-B,WMT,MU,JPM,AMD,V,XOM,JNJ,ASML,MA,ABBV,COST,KO,CVX,PLTR,ORCL,CSCO,PG,MRK,UNH,GE,HD,BAC,INTC,AMAT,HSBC,PM,NVS,MS,LRCX,AZN,TXN,RY,SHEL,CAT,PANW,RTX,SAP,GS,TMO,NFLX,WFC,AMGN,BABA,TM,ANET,MUFG,LIN,DELL,IBM,CRWD,ARM,AXP,GEV,GILD,KLAC,BHP,DIS,C,TD'
     steps:
       - uses: actions/checkout@v4
