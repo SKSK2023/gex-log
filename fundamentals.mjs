@@ -7,7 +7,10 @@ import fs from 'fs';
 export const FUND_VER = '1.0 (2026-12-07)';
 const OUT = 'data/fundamentals';
 // SEC 정책: 자동 요청은 이름과 연락처를 밝혀야 함 (초당 10회 이하)
-export const SEC_UA = 'gex-log research bot gexlog@users.noreply.github.com';
+// SEC 안내 형식: "이름 연락처이메일" (예: "Sample Company Name AdminContact@sample.com"). 'bot' 같은 단어는 자동 차단될 수 있어 쓰지 않음.
+// 저장소 Settings → Secrets and variables → Actions → Secrets에 SEC_UA를 만들면 그 값을 씀 (공개 파일·공개 로그에 개인 이메일이 드러나지 않음)
+export const SEC_UA = (process.env.SEC_UA || '').trim() || 'SKSK2023 Personal Research SKSK2023@users.noreply.github.com';
+let SEC_LAST = '';   /* 마지막 SEC 거절 이유 (진단용) */
 const fin = x => Number.isFinite(x);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -47,13 +50,25 @@ export function extract(facts){
     rec.push({ end, filed, rev, gp, ni: g('ni'), assets, eq, liab, sh: sh ? sh.val : null, shDate: sh ? sh.end : null }); }
   return rec.filter(r => r.ni != null || r.rev != null).slice(-14); }
 
-export async function cikMap(fetchFn = fetch){
-  const r = await fetchFn('https://www.sec.gov/files/company_tickers.json', { headers: { 'User-Agent': SEC_UA, 'Accept': 'application/json' } }); if (!r.ok) throw new Error('SEC 티커 목록 HTTP ' + r.status);
-  const j = await r.json(), m = {}; for (const v of Object.values(j)) m[String(v.ticker).toUpperCase().replace(/\./g, '-')] = String(v.cik_str).padStart(10, '0'); return m; }
+// 티커 → CIK: ① SEC 티커 목록(JSON) ② SEC 티커 목록(텍스트) ③ S&P 500 공개 CSV의 CIK 열 (SEC 웹사이트가 막혀도 동작)
+export async function cikMap(fetchFn = fetch, extraMap = {}){
+  const m = {}, errs = [], fix = t => String(t).toUpperCase().replace(/\./g, '-'), pad = c => String(c).replace(/\D/g, '').padStart(10, '0');
+  try { const r = await fetchFn('https://www.sec.gov/files/company_tickers.json', { headers: { 'User-Agent': SEC_UA, 'Accept': 'application/json' } });
+    if (r.ok){ const j = await r.json(); for (const v of Object.values(j)) m[fix(v.ticker)] = pad(v.cik_str); } else errs.push('JSON HTTP ' + r.status); } catch (e) { errs.push('JSON ' + e.message); }
+  if (!Object.keys(m).length){ try { const r = await fetchFn('https://www.sec.gov/include/ticker.txt', { headers: { 'User-Agent': SEC_UA } });
+      if (r.ok){ for (const ln of (await r.text()).split(/\r?\n/)){ const [t, c] = ln.split(/\s+/); if (t && /^\d+$/.test(c || '')) m[fix(t)] = pad(c); } } else errs.push('TXT HTTP ' + r.status); } catch (e) { errs.push('TXT ' + e.message); } }
+  for (const [t, c] of Object.entries(extraMap)) if (!m[t] && c) m[t] = pad(c);
+  console.log(`티커→CIK ${Object.keys(m).length}개${errs.length ? ' (SEC 목록 실패: ' + errs.join(' · ') + ' → 공개 CSV의 CIK 사용)' : ''}`);
+  m.__errs = errs.join(' · '); return m; }
+// S&P 500 공개 CSV(datasets/s-and-p-500-companies)의 CIK 열
+export async function csvCik(fetchFn = fetch){ try { const r = await fetchFn('https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv'); if (!r.ok) return {};
+    const lines = (await r.text()).split(/\r?\n/), split = l => { const o = []; let cur = '', q = false; for (const ch of l){ if (ch === '"') q = !q; else if (ch === ',' && !q){ o.push(cur); cur = ''; } else cur += ch; } o.push(cur); return o; };
+    const head = split(lines[0]).map(h => h.trim().toLowerCase()), iS = head.indexOf('symbol'), iC = head.indexOf('cik'); if (iS < 0 || iC < 0) return {};
+    const m = {}; for (const l of lines.slice(1)){ const c = split(l); if (c[iS] && /\d/.test(c[iC] || '')) m[c[iS].trim().toUpperCase().replace(/\./g, '-')] = c[iC].trim(); } return m; } catch (e) { return {}; } }
 
 export async function fetchFacts(cik, fetchFn = fetch){
   for (let a = 0; a < 3; a++){ try { const r = await fetchFn(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, { headers: { 'User-Agent': SEC_UA, 'Accept': 'application/json' } });
-      if (r.status === 404) return null; if (r.status === 429 || r.status === 403){ await sleep(2000 * (a + 1)); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).facts; } catch (e) { if (a === 2) throw e; await sleep(1000); } }
+      if (r.status === 404) return null; if (r.status === 429 || r.status === 403){ SEC_LAST = 'HTTP ' + r.status; await sleep(2000 * (a + 1)); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).facts; } catch (e) { if (a === 2) throw e; await sleep(1000); } }
   return null; }
 
 export async function main(opts = {}){
@@ -61,12 +76,15 @@ export async function main(opts = {}){
   const { constituents, changes } = await import(new URL('./momentum_study.mjs', import.meta.url));
   const U = await constituents(fetchFn, opts.minN || 400); let removed = [];
   try { const CH = await changes(fetchFn); removed = [...new Set(CH.filter(c => c.rem && c.date >= '2014-01-01').map(c => c.rem))].filter(s => !U.list.includes(s)); } catch (e) { console.log('⚠ 편입·편출 기록 없음: ' + e.message); }
-  const extra = opts.extra || [], tickers = [...new Set([...U.list, ...removed, ...extra])], CIK = await cikMap(fetchFn);
+  const extra = opts.extra || [], tickers = [...new Set([...U.list, ...removed, ...extra])], CIK = await cikMap(fetchFn, await csvCik(fetchFn));
+  { const have = tickers.filter(t => CIK[t]).length; if (have < 0.5 * tickers.length) throw new Error(`티커→CIK를 ${have}/${tickers.length}종목만 찾았습니다 — ${CIK.__errs || ''}`); }
+  console.log('SEC 요청 이름(User-Agent): ' + SEC_UA.replace(/\S+@\S+/, m => m.replace(/^(.).*@/, '$1***@')));
   console.log(`대상 ${tickers.length}종목 (현재 ${U.list.length} · 빠진 종목 ${removed.length}) · SEC 티커 목록 ${Object.keys(CIK).length}`);
   const H = {}, miss = []; let k = 0;
   for (const s of tickers){ const cik = CIK[s]; if (!cik){ miss.push(s); continue; }
     try { const facts = await fetchFacts(cik, fetchFn); if (facts){ const rec = extract(facts); if (rec.length) H[s] = { cik, rec }; else miss.push(s); } else miss.push(s); } catch (e) { miss.push(s); }
     if (++k % 50 === 0) console.log(`${k}/${tickers.length}`); await sleep(opts.delay != null ? opts.delay : 130); }   /* 초당 약 7회 */
+  if (Object.keys(H).length < 0.3 * tickers.length) throw new Error(`재무 자료를 ${Object.keys(H).length}/${tickers.length}종목만 받았습니다 — SEC 거절 ${SEC_LAST || '없음'}. 저장소 Secrets에 SEC_UA("이름 이메일")를 넣어 보세요`);
   // 앱용 최신 값: 최근 연간 보고서 + 전년 매출(성장률)
   const cur = {}; for (const [s, h] of Object.entries(H)){ const r = h.rec, a = r[r.length - 1], p = r[r.length - 2];
     cur[s] = { end: a.end, filed: a.filed, rev: a.rev, gp: a.gp, ni: a.ni, assets: a.assets, eq: a.eq, liab: a.liab, sh: a.sh, shDate: a.shDate, revPrev: p && p.end < a.end ? p.rev : null, inSP: U.list.includes(s) }; }
