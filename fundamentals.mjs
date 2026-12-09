@@ -68,7 +68,7 @@ export async function csvCik(fetchFn = fetch){ try { const r = await fetchFn('ht
 
 export async function fetchFacts(cik, fetchFn = fetch){
   for (let a = 0; a < 3; a++){ try { const r = await fetchFn(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, { headers: { 'User-Agent': SEC_UA, 'Accept': 'application/json' } });
-      if (r.status === 404) return null; if (r.status === 429 || r.status === 403){ SEC_LAST = 'HTTP ' + r.status; await sleep(2000 * (a + 1)); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).facts; } catch (e) { if (a === 2) throw e; await sleep(1000); } }
+      if (r.status === 404) return null; if (r.status === 429 || r.status === 403){ SEC_LAST = 'HTTP ' + r.status; if (r.status === 403 && a >= 1) return null; await sleep(1500 * (a + 1)); continue; } if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).facts; } catch (e) { if (a === 2) throw e; await sleep(1000); } }
   return null; }
 
 export async function main(opts = {}){
@@ -80,10 +80,12 @@ export async function main(opts = {}){
   { const have = tickers.filter(t => CIK[t]).length; if (have < 0.5 * tickers.length) throw new Error(`티커→CIK를 ${have}/${tickers.length}종목만 찾았습니다 — ${CIK.__errs || ''}`); }
   console.log('SEC 요청 이름(User-Agent): ' + SEC_UA.replace(/\S+@\S+/, m => m.replace(/^(.).*@/, '$1***@')));
   console.log(`대상 ${tickers.length}종목 (현재 ${U.list.length} · 빠진 종목 ${removed.length}) · SEC 티커 목록 ${Object.keys(CIK).length}`);
-  const H = {}, miss = []; let k = 0;
+  const H = {}, miss = []; let k = 0, tried = 0;
   for (const s of tickers){ const cik = CIK[s]; if (!cik){ miss.push(s); continue; }
+    if (tried === 8 && !Object.keys(H).length && SEC_LAST) throw new Error(`SEC가 재무 자료 요청을 거절합니다(${SEC_LAST}) — 처음 8종목 모두 실패해 중단. 저장소 Settings → Secrets and variables → Actions에 SEC_UA 비밀값("이름 실제이메일")을 넣고 다시 실행하세요`);
+    tried++;   /* 처음 몇 종목이 모두 거절되면 2시간 넘게 헛돌지 않고 바로 멈춤 */
     try { const facts = await fetchFacts(cik, fetchFn); if (facts){ const rec = extract(facts); if (rec.length) H[s] = { cik, rec }; else miss.push(s); } else miss.push(s); } catch (e) { miss.push(s); }
-    if (++k % 50 === 0) console.log(`${k}/${tickers.length}`); await sleep(opts.delay != null ? opts.delay : 130); }   /* 초당 약 7회 */
+    if (++k % 25 === 0) console.log(`${k}/${tickers.length} · 받음 ${Object.keys(H).length}`); await sleep(opts.delay != null ? opts.delay : 130); }   /* 초당 약 7회 */
   if (Object.keys(H).length < 0.3 * tickers.length) throw new Error(`재무 자료를 ${Object.keys(H).length}/${tickers.length}종목만 받았습니다 — SEC 거절 ${SEC_LAST || '없음'}. 저장소 Secrets에 SEC_UA("이름 이메일")를 넣어 보세요`);
   // 앱용 최신 값: 최근 연간 보고서 + 전년 매출(성장률)
   const cur = {}; for (const [s, h] of Object.entries(H)){ const r = h.rec, a = r[r.length - 1], p = r[r.length - 2];
